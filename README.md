@@ -51,6 +51,11 @@ Each holiday package has its own page (`kashmir-tour-package.html`, `kerala-tour
 from the package list in `app.js` plus the copy in `scripts/build-package-pages.js`. After changing a price,
 itinerary or adding a package, run `node scripts/build-package-pages.js`; it rebuilds those pages and `sitemap.xml`.
 
+Supplier offers posted from the Travel Offers tool go through the **Add package** workflow
+(`.github/workflows/add-package.yml` → `marketing/add-package.js`): Claude writes the card and page copy, the package
+is added to the top of the `P` list, and its page copy is kept in `scripts/package-offers.json` (not in `EXTRA`).
+To take an expired offer down, delete its line from `P` and its entry from that file, then rebuild the pages.
+
 ## Services we don't offer
 We don't offer visa assistance, flight booking or travel insurance, and the site doesn't mention them.
 - `scripts/build-package-pages.js` refuses to build a package page that mentions visas, flights or insurance.

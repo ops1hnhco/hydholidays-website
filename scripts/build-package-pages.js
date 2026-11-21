@@ -319,6 +319,9 @@ const EXTRA = {
     incl: ['4 nights in an outside cabin on the MS Arena', 'Full board from dinner on day 1 to breakfast on day 5', 'Arrival transfer to the ship', 'Port taxes', 'Porterage when boarding and leaving the ship'],
     excl: ['Optional guided tours in Vienna, Budapest and Bratislava'], fullBoard: true },
 };
+// Packages added from approved supplier offers (marketing/add-package.js) keep their copy in a JSON file.
+const offersFile = path.join(__dirname, 'package-offers.json');
+if (fs.existsSync(offersFile)) Object.assign(EXTRA, JSON.parse(fs.readFileSync(offersFile, 'utf8')));
 
 const tpl = fs.readFileSync(path.join(root, 'packages.html'), 'utf8');
 const head = tpl.slice(0, tpl.indexOf('<main id="top">'));

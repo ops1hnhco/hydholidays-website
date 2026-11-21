@@ -1,0 +1,54 @@
+# Adds an approved offer to the package list on www.hydholidays.com/packages.html, with its own package page,
+# and commits it to main (which publishes the site). Started by the Travel Offers tool ("Post to website").
+# Uses the same ANTHROPIC_API_KEY secret as the daily blog.
+name: Add package
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Write the listing only, do not publish'
+        type: boolean
+        default: true
+      offer:
+        description: 'Approved offer as JSON (kind, title, destination, duration, price, inclusions, ...)'
+        required: true
+
+concurrency:
+  group: site-commit
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: marketing/package-lock.json
+      - run: npm ci
+        working-directory: marketing
+      - name: Add the package
+        working-directory: marketing
+        run: node add-package.js ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          OFFER: ${{ inputs.offer }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        run: |
+          git add app.js '*-tour-package.html' sitemap.xml scripts/package-offers.json
+          if git diff --cached --quiet; then echo "Nothing new to publish"; exit 0; fi
+          git config user.name "Hyderabad Holidays Co. packages"
+          git config user.email "contact@hydholidays.com"
+          git commit -m "Package: $(jq -r '.title' <<< "$OFFER")"
+          git pull --rebase
+          git push
+        env:
+          OFFER: ${{ inputs.offer }}
