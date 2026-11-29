@@ -65,6 +65,10 @@ const allowed = list => (list || []).map(clean).filter(s => s && !OFF.test(s));
 const offer = readOffer(env('OFFER'));
 if (!offer) throw new Error('Set OFFER to the approved offer (JSON)');
 if (!offer.price) throw new Error('A package on the website needs a price (our price in rupees)');
+// Package cards and pages say "per person", so only a per-person price can go on the site as it is.
+if (offer.price_basis && !/\bper (person|adult|pax|head)\b|\bpp\b/i.test(offer.price_basis)) {
+  throw new Error(`The offer's price is ${offer.price_basis}, but the website shows prices per person. Change it to a per-person price and post it again.`);
+}
 
 const app = fs.readFileSync(APP, 'utf8');
 const listMatch = app.match(/const P=(\[[\s\S]*?\]);/);
