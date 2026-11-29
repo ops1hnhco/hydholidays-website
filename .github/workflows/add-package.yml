@@ -4,6 +4,8 @@
 name: Add package
 
 on:
+  schedule:
+    - cron: '23 19 * * *' # 00:53 IST: take offers past their book-by date off the site
   workflow_dispatch:
     inputs:
       dry_run:
@@ -12,7 +14,7 @@ on:
         default: true
       offer:
         description: 'Approved offer as JSON (kind, title, destination, duration, price, inclusions, ...)'
-        required: true
+        required: false
 
 concurrency:
   group: site-commit
@@ -35,19 +37,24 @@ jobs:
       - run: npm ci
         working-directory: marketing
       - name: Add the package
+        if: github.event_name != 'schedule'
         working-directory: marketing
         run: node add-package.js ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
           OFFER: ${{ inputs.offer }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Take expired offers off
+        if: github.event_name == 'schedule'
+        working-directory: marketing
+        run: node add-package.js --remove-expired
       - name: Publish
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'schedule' || !inputs.dry_run }}
         run: |
-          git add app.js '*-tour-package.html' sitemap.xml scripts/package-offers.json
+          git add -A -- app.js sitemap.xml '*-tour-package.html' scripts/
           if git diff --cached --quiet; then echo "Nothing new to publish"; exit 0; fi
           git config user.name "Hyderabad Holidays Co. packages"
           git config user.email "contact@hydholidays.com"
-          git commit -m "Package: $(jq -r '.title' <<< "$OFFER")"
+          if [ -n "$OFFER" ]; then git commit -m "Package: $(jq -r '.title' <<< "$OFFER")"; else git commit -m "Take expired offers off the site"; fi
           git pull --rebase
           git push
         env:

@@ -10,7 +10,8 @@ export const REGION = { 'domestic package': 'in', 'international package': 'intl
 // The same list the website shows (app.js), with each package's page and price as text.
 export function loadPackages() {
   const list = Function('return ' + fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8').match(/const P=(\[[\s\S]*?\]);/)[1])();
-  return list.map(x => ({ name: x.n, region: x.r, group: x.grp || x.n, nights: x.d, price: (x.cur || '₹') + x.p, page: (x.s || x.n.toLowerCase()) + '-tour-package.html' }))
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  return list.filter(x => !x.u || x.u >= today).map(x => ({ name: x.n, region: x.r, group: x.grp || x.n, nights: x.d, price: (x.cur || '₹') + x.p, page: (x.s || x.n.toLowerCase()) + '-tour-package.html' }))
     .filter(x => fs.existsSync(path.join(ROOT, x.page)));
 }
 

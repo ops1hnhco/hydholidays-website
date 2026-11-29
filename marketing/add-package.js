@@ -3,6 +3,10 @@
 // which the Travel Offers tool starts ("Post to website") with the offer as the OFFER environment
 // variable (JSON, see offer.js). The workflow then commits the changes, which publishes the site.
 //   OFFER='{"kind":"domestic package",...}' node add-package.js [--dry-run]
+//   node add-package.js --remove-expired [--dry-run]   take offers past their book-by date off the site
+// Each offer keeps its book-by date (u in the P list). The website hides its card after that day, and the
+// workflow runs --remove-expired every night, which deletes the card, the page copy and the page; the old
+// address then goes to packages.html (scripts/retired-pages.js reads scripts/expired-offers.json).
 // Claude writes the card and page copy (short name, tags, day-by-day outline, intro, best time) from the
 // offer; prices, dates and inclusions are used exactly as given. Posting the same offer again (same page
 // name) replaces it. The page copy lives in scripts/package-offers.json; scripts/build-package-pages.js
@@ -21,6 +25,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const APP = path.join(ROOT, 'app.js');
 const OFFERS_FILE = path.join(ROOT, 'scripts', 'package-offers.json');
+const EXPIRED_FILE = path.join(ROOT, 'scripts', 'expired-offers.json');
 const MODEL = env('CLAUDE_MODEL', 'claude-sonnet-5-5');
 const DRY_RUN = process.argv.includes('--dry-run');
 // same check as scripts/build-package-pages.js: the site never mentions these services
@@ -62,6 +67,45 @@ const inr = n => Math.round(n).toLocaleString('en-IN');
 const clean = s => String(s).replace(/[\[\]`;]/g, ' ').replace(/\s+/g, ' ').trim();
 const allowed = list => (list || []).map(clean).filter(s => s && !OFF.test(s));
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const iso = (y, m, d) => (m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` : '');
+// The last date in a piece of text, as YYYY-MM-DD: "15 Dec 2026", "Dec 15, 2026", "15/12/2026" (day first, as in
+// India), "2026-12-15", or "15 December" (the nearest such date: this year unless that was over six months
+// ago). '' if there is none.
+export function lastDate(text, now = new Date()) {
+  const t = String(text || '').toLowerCase(), found = [];
+  for (const m of t.matchAll(/(\d{4})-(\d{1,2})-(\d{1,2})/g)) found.push(iso(+m[1], +m[2], +m[3]));
+  for (const m of t.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/g)) found.push(iso(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2], +m[1]));
+  const year = (m, d, y) => y ? +y : (now - new Date(now.getFullYear(), m - 1, d) > 183 * 86400e3 ? now.getFullYear() + 1 : now.getFullYear());
+  for (const m of t.matchAll(/(?<!\d)(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?,?(?:\s+(\d{4}))?/g)) { const k = MONTHS.indexOf(m[2]); if (k >= 0) found.push(iso(year(k + 1, +m[1], m[3]), k + 1, +m[1])); }
+  for (const m of t.matchAll(/\b([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?!\d)(?:st|nd|rd|th)?,?(?:\s+(\d{4}))?/g)) { const k = MONTHS.indexOf(m[1]); if (k >= 0) found.push(iso(year(k + 1, +m[2], m[3]), k + 1, +m[2])); }
+  return found.filter(Boolean).sort().pop() || '';
+}
+const todayIndia = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+
+if (process.argv.includes('--remove-expired')) {
+  const app = fs.readFileSync(APP, 'utf8'), m = app.match(/const P=(\[[\s\S]*?\]);/);
+  const P = Function('return ' + m[1])(), extras = fs.existsSync(OFFERS_FILE) ? JSON.parse(fs.readFileSync(OFFERS_FILE, 'utf8')) : {};
+  const today = todayIndia(), gone = P.filter(x => x.u && x.u < today && extras[x.n]);
+  for (const x of gone) console.log(`Expired ${x.u}: ${x.n} (${x.s}-tour-package.html)`);
+  if (!gone.length) { console.log('No expired offers.'); process.exit(0); }
+  if (DRY_RUN) { console.log('Dry run: nothing removed.'); process.exit(0); }
+  let list = m[1];
+  for (const x of gone) {
+    const at = list.indexOf(`"n":${JSON.stringify(x.n)}`), start = list.lastIndexOf('\n', at) + 1, end = list.indexOf('\n', at);
+    list = list.slice(0, start) + list.slice(end + 1);
+    delete extras[x.n];
+    fs.rmSync(path.join(ROOT, `${x.s}-tour-package.html`), { force: true });
+  }
+  fs.writeFileSync(APP, app.replace(m[1], () => list));
+  fs.writeFileSync(OFFERS_FILE, JSON.stringify(extras, null, 2) + '\n');
+  const expired = fs.existsSync(EXPIRED_FILE) ? JSON.parse(fs.readFileSync(EXPIRED_FILE, 'utf8')) : [];
+  fs.writeFileSync(EXPIRED_FILE, JSON.stringify([...new Set([...expired, ...gone.map(x => `${x.s}-tour-package.html`)])].sort(), null, 2) + '\n');
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-package-pages.js')], { stdio: 'inherit' });
+  console.log(`Removed ${gone.length} expired offer${gone.length > 1 ? 's' : ''}.`);
+  process.exit(0);
+}
+
 const offer = readOffer(env('OFFER'));
 if (!offer) throw new Error('Set OFFER to the approved offer (JSON)');
 if (!offer.price) throw new Error('A package on the website needs a price (our price in rupees)');
@@ -93,8 +137,11 @@ const entry = {
   t: allowed(c.tags).slice(0, 5),
   g: GRADIENTS[[...slug].reduce((a, ch) => a + ch.charCodeAt(0), 0) % GRADIENTS.length],
   i: allowed(c.itinerary),
+  ...(lastDate(offer.valid_until || offer.travel_dates) && { u: lastDate(offer.valid_until || offer.travel_dates) }),
 };
 if (entry.i.length < 2) throw new Error('The day-by-day outline came back empty');
+if (entry.u && entry.u < todayIndia()) throw new Error(`This offer's book-by date (${entry.u}) has already passed`);
+if (!entry.u) console.log(`No date found in "${offer.valid_until || offer.travel_dates || ''}": this offer stays on the site until removed by hand.`);
 
 const dates = [offer.travel_dates && `Travel ${offer.travel_dates}`, offer.valid_until && `book by ${offer.valid_until}`]
   .filter(Boolean).join(', ');

@@ -28,6 +28,10 @@ const page = to => `<!doctype html>
 </head><body><p>This page has moved. <a href="/${to}">${TEXT[to]}</a>.</p></body></html>
 `;
 
+// Supplier offers taken down after their book-by date (marketing/add-package.js --remove-expired).
+const expired = path.join(__dirname, 'expired-offers.json');
+if (fs.existsSync(expired)) TO['packages.html'].push(...JSON.parse(fs.readFileSync(expired, 'utf8')));
+
 let n = 0;
 for (const [to, old] of Object.entries(TO)) for (const f of old) {
   const file = path.join(dir, f);

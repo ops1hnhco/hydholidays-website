@@ -54,7 +54,8 @@ itinerary or adding a package, run `node scripts/build-package-pages.js`; it reb
 Supplier offers posted from the Travel Offers tool go through the **Add package** workflow
 (`.github/workflows/add-package.yml` → `marketing/add-package.js`): Claude writes the card and page copy, the package
 is added to the top of the `P` list, and its page copy is kept in `scripts/package-offers.json` (not in `EXTRA`).
-To take an expired offer down, delete its line from `P` and its entry from that file, then rebuild the pages.
+Expired offers come down by themselves: each keeps its book-by date, the website hides its card the day after,
+and every night the workflow removes it (card, page copy and page; the old address goes to `packages.html`).
 
 ## Services we don't offer
 We don't offer visa assistance, flight booking or travel insurance, and the site doesn't mention them.
