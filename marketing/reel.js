@@ -173,16 +173,32 @@ async function planText(scenes, accent) {
   return { base: `<rect width="${W}" height="${H}" fill="#000" fill-opacity="0.5"/>`, layers };
 }
 
+// A phone in a green circle: the contact bar's and ending's WhatsApp mark.
+const phone = (cx, cy, r, bg = '#25d366', fg = '#fff') => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${bg}"/><path transform="translate(${cx - r * 0.5} ${cy - r * 0.5}) scale(${r / 24})" fill="${fg}" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/>`;
+
+// Our logo, WhatsApp number and website, on every scene above the apps' buttons.
+async function contactBar(p) {
+  const num = await fit('+91 70750 40406', { font: SANS, weight: 700 }, 470, 1, 50, 34), site = await fit('hydholidays.com', { font: SANS, weight: 700 }, 420, 1, 30, 20);
+  const w = 700, h = 128, x = C - w / 2, y = 1336;
+  return `<rect x="${x + 4}" y="${y + 6}" width="${w}" height="${h}" rx="${h / 2}" fill="#000" fill-opacity="0.25"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#fff"/>
+    ${logo(x + h / 2, y + h / 2, 52)}${draw(num, x + 134, y + 18, '#151a1c')}${draw(site, x + 136, y + 76, p.deep)}${phone(x + w - h / 2, y + h / 2, 40)}`;
+}
+
 async function endText(t, accent, p) {
-  const big = await fit(t.big, { font: SERIF, weight: 700, lh: 1.05 }, 900, 2, 110, 56), price = await fit(t.price || '', { font: SANS, weight: 700, lh: 1.2 }, 860, 2, 56, 30);
-  const cta = await fit(t.cta, { font: SANS, weight: 700 }, 720, 1, 44, 28), name = await fit('Hyderabad Holidays Co.', brand, 860, 1, 58, 40), line = await fit(CONTACT, contactFont, 900, 1, 38, 24);
-  let y = 690;
-  const a = draw(big, C, y, accent, mid); y += big.h + 14;
-  const b = draw(price, C, y, '#fff', mid); y += price.h + 40;
-  const w = cta.ws[0] + 90, c = `<rect x="${C - w / 2}" y="${y}" width="${w}" height="${cta.h + 44}" rx="${(cta.h + 44) / 2}" fill="${p.deep}"/>${draw(cta, C, y + 22, '#fff', { anchor: 'middle' })}`; y += cta.h + 100;
-  return { base: `<rect width="${W}" height="${H}" fill="#000" fill-opacity="0.55"/>`, layers: [
-    { s: logo(C, 520, 130) + a, at: 0, move: 'zoom' }, { s: b, at: 0.35, move: 'up' }, { s: c, at: 0.65, move: 'up' },
-    { s: draw(name, C, y, '#fff', mid) + draw(line, C, y + name.h + 10, '#fff', mid), at: 0.9, move: 'up' }] };
+  const big = await fit(t.big, { font: SERIF, weight: 700, lh: 1.05 }, 900, 2, 104, 56), price = await fit(t.price || '', { font: SANS, weight: 700, lh: 1.2 }, 860, 2, 52, 30);
+  const head = await fit('Book on WhatsApp', { font: SANS, weight: 700 }, 760, 1, 50, 32), num = await fit('+91 70750 40406', { font: SANS, weight: 700 }, 660, 1, 84, 48);
+  const site = await fit('hydholidays.com', { font: SANS, weight: 700 }, 600, 1, 54, 34), cta = await fit(t.cta, { font: SANS, weight: 700 }, 720, 1, 36, 24), name = await fit('Hyderabad Holidays Co.', brand, 860, 1, 52, 36);
+  let y = 560;
+  const a = draw(big, C, y, accent, mid); y += big.h + 10;
+  const b = draw(price, C, y, '#fff', mid); y += price.h + 50;
+  const cardY = y, cw = 900, ch = head.h + num.h + 90, cx = C - cw / 2;
+  const card = `<rect x="${cx}" y="${cardY}" width="${cw}" height="${ch}" rx="40" fill="#25d366"/>${draw(head, C, cardY + 26, '#fff', { anchor: 'middle' })}${phone(cx + 90, cardY + 30 + head.h + num.h / 2, 44, '#fff', '#25d366')}${draw(num, C + 40, cardY + 40 + head.h, '#fff', { anchor: 'middle' })}`;
+  y += ch + 30;
+  const sw = site.ws[0] + 100, sp = `<rect x="${C - sw / 2}" y="${y}" width="${sw}" height="${site.h + 40}" rx="${(site.h + 40) / 2}" fill="#fff"/>${draw(site, C, y + 20, p.deep, { anchor: 'middle' })}`;
+  y += site.h + 70;
+  return { base: `<rect width="${W}" height="${H}" fill="#000" fill-opacity="0.58"/>`, layers: [
+    { s: logo(C, 400, 110) + a, at: 0, move: 'zoom' }, { s: b, at: 0.3, move: 'up' }, { s: card, at: 0.55, move: 'zoom' }, { s: sp, at: 0.8, move: 'up' },
+    { s: draw(name, C, y, '#fff', mid) + draw(cta, C, y + name.h + 12, accent, mid), at: 1.0, move: 'up' }] };
 }
 
 // ---- Music ----
@@ -213,7 +229,9 @@ export function musicBeat(file, length = 30) {
 
 // ---- Video ----
 
-const TRANSITIONS = ['smoothleft', 'smoothdown', 'slideup', 'smoothright', 'circleopen', 'smoothup', 'wipeleft', 'slideleft'];
+// Cuts take turns: a whip (fast slide with motion blur), a zoom punch (both shots zoom through a blur) and a
+// flash (a burst of light). Each is short, and lands on the beat.
+const CUTS = [['whip', 'slideleft', 0], ['zoom'], ['whip', 'slideup', 90], ['flash'], ['whip', 'slideright', 0], ['zoom'], ['whip', 'slidedown', 90], ['flash']];
 const GRADE = 'eq=contrast=1.06:saturation=1.16,unsharp=5:5:0.4';
 
 // scenes: from findFootage. title: { big, small, price, cta }.
@@ -239,7 +257,7 @@ export async function renderReel({ title, scenes, look: turn, music, dir, out })
     { pics: [last || plain], seconds: beats(3.8), late: true, text: await endText(title, accent, p) },
   ];
   const total = parts.reduce((t, s) => t + s.seconds, 0);
-  const handle = draw(await fit('hydholidays.com', { font: SANS, weight: 700 }, 600, 1, 34, 24), C, 1400, '#fff', { anchor: 'middle', extra: 'opacity="0.55"' });
+  const bar = await contactBar(p);
 
   const inputs = [], f = [];
   let k = 0, image = 0;
@@ -272,7 +290,7 @@ export async function renderReel({ title, scenes, look: turn, music, dir, out })
       f.push(`[${k}:v]format=rgba${filter}[l${k}];[${cur}][l${k}]overlay=${pos}:eof_action=repeat[w${k}]`);
       cur = `w${k++}`;
     };
-    add(await still(part.text.base + (part.late ? '' : handle)), '', '0:0');
+    add(await still(part.text.base + (part.late ? '' : bar)), '', '0:0');
     for (const layer of part.text.layers) {
       const at = layer.at + (i ? CUT * 0.6 : 0), u = `max(0,1-max(0,t-${at})/0.4)`;
       const fade = layer.at === 0 && !i ? '' : `,fade=t=in:st=${at}:d=0.2:alpha=1`;
@@ -282,11 +300,26 @@ export async function renderReel({ title, scenes, look: turn, music, dir, out })
     f.push(`[${cur}]trim=duration=${full.toFixed(3)},setpts=PTS-STARTPTS,fps=30,settb=1/30,format=yuv420p[c${i}]`);
   }
   let last2 = 'c0', t = 0;
+  const cuts = [];
   for (let i = 1; i < parts.length; i++) {
     t += parts[i - 1].seconds;
-    f.push(`[${last2}][c${i}]xfade=transition=${TRANSITIONS[(turn + i) % TRANSITIONS.length]}:duration=${CUT}:offset=${t.toFixed(3)}[x${i}]`);
+    const [kind, slide, angle] = CUTS[(turn + i) % CUTS.length], d = kind === 'whip' ? 0.24 : 0.16;
+    f.push(`[${last2}][c${i}]xfade=transition=${kind === 'whip' ? slide : 'fade'}:duration=${d}:offset=${t.toFixed(3)}[x${i}]`);
+    cuts.push({ kind, angle, at: t + d / 2, d });
     last2 = `x${i}`;
   }
+  // The blur, zoom and light for each cut, as functions of time.
+  const near = (c, r) => `max(0,1-abs(t-${c.at.toFixed(3)})/${r})`;
+  const zooms = cuts.filter(c => c.kind === 'zoom'), flashes = cuts.filter(c => c.kind !== 'whip');
+  const fx = [];
+  for (const c of cuts.filter(c => c.kind === 'whip')) fx.push(`dblur=angle=${c.angle}:radius=60:enable='between(t,${(c.at - c.d / 2).toFixed(3)},${(c.at + c.d / 2).toFixed(3)})'`);
+  if (zooms.length) {
+    const z = `(1+0.3*(${zooms.map(c => `pow(${near(c, 0.22)},2)`).join('+')}))`;
+    fx.push(`scale=w='2*ceil(${W}*${z}/2)':h='2*ceil(${H}*${z}/2)':eval=frame,crop=${W}:${H}`);
+    for (const c of zooms) fx.push(`avgblur=sizeX=18:sizeY=18:enable='between(t,${(c.at - 0.09).toFixed(3)},${(c.at + 0.09).toFixed(3)})'`);
+  }
+  if (flashes.length) fx.push(`eq=brightness='0.45*(${flashes.map(c => `pow(${near(c, c.kind === 'flash' ? 0.12 : 0.07)},2)`).join('+')})':eval=frame`);
+  if (fx.length) { f.push(`[${last2}]${fx.join(',')}[fx]`); last2 = 'fx'; }
   inputs.push(...(music ? ['-stream_loop', '-1', '-ss', start.toFixed(2), '-i', music] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo']));
   f.push(`[${last2}]fade=t=out:st=${(total - 0.4).toFixed(3)}:d=0.4,format=yuv420p[v]`, `[${k}:a]afade=t=in:st=0:d=0.1,afade=t=out:st=${(total - 2).toFixed(3)}:d=2[a]`);
   ffmpeg([...inputs, '-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-t', total.toFixed(3), '-r', '30',
