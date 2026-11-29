@@ -17,7 +17,8 @@ const photo = x => imgPath(x) ? `url(${imgPath(x)}),` : '';
 // We don't offer visas, flights or travel insurance, so the pages never mention them (checked below).
 const OFF = /\b(e-?visas?|visas?|flights?|insurance|airfares?|airlines?|schengen)\b/i;
 
-// Optional per-package overrides in EXTRA: incl / excl (lists replacing the defaults), dates
+// Optional per-package overrides in EXTRA: incl / excl (lists replacing the defaults), fullBoard (all meals and
+// porterage included, so they are not listed as extras), dates
 // (departures), indicative (the day-by-day plan is an outline, not the supplier's).
 const EUROPE = {
   place: 'Europe',
@@ -316,7 +317,7 @@ const EXTRA = {
     best: 'Late November and December, when the Christmas markets are open.',
     dates: 'Sails from Vienna on Mondays, Wednesdays and Saturdays in the Christmas market season. Operated by Europamundo as "Danube Christmas Markets - Superior - MS ARENA"; we confirm open dates, cabin deck and the final price with your quote.',
     incl: ['4 nights in an outside cabin on the MS Arena', 'Full board from dinner on day 1 to breakfast on day 5', 'Arrival transfer to the ship', 'Port taxes', 'Porterage when boarding and leaving the ship'],
-    excl: ['Optional guided tours in Vienna, Budapest and Bratislava'] },
+    excl: ['Optional guided tours in Vienna, Budapest and Bratislava'], fullBoard: true },
 };
 
 const tpl = fs.readFileSync(path.join(root, 'packages.html'), 'utf8');
@@ -387,7 +388,7 @@ for (const x of P) {
     ${e.slabs ? `<h2>Price by group size</h2><table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td>₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}${e.hotels ? `<h2>Hotels</h2><p>${esc(e.hotels)}</p>` : ''}<h2>What's included</h2>
     <div class="two">
       <div class="card"><h3 style="margin-top:0">Included</h3><ul class="check">${e.incl ? e.incl.map(i => `<li>${esc(i)}</li>`).join('') : `<li>${nights(x.d)} nights' hotel stay on twin sharing with daily breakfast</li><li>Airport transfers and sightseeing by private vehicle</li><li>Entry tickets listed in the itinerary</li>`}</ul></div>
-      <div class="card"><h3 style="margin-top:0">Not included</h3><ul>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses</li><li>Optional activities, tips and porterage</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
+      <div class="card"><h3 style="margin-top:0">Not included</h3><ul>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${e.fullBoard ? 'Personal expenses' : `${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses`}</li><li>${e.fullBoard ? 'Optional activities and tips' : 'Optional activities, tips and porterage'}</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
     </div>
     <h2>Good to know</h2>
     <ul>${e.dates ? `<li><b>${e.slabs ? 'Validity' : 'Departures'}:</b> ${esc(e.dates)}</li>` : ''}${(e.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}<li><b>Best time to visit:</b> ${esc(e.best)}</li><li><b>Customise it:</b> add nights, upgrade hotels or make it a private trip for your family or group.</li></ul>
