@@ -25,6 +25,22 @@ Posts go live without review. Each run's captions, sources, research notes and r
 **GitHub → Actions → Daily social post → (run) → Summary**, and the image and video are in the run's
 **post** artifact.
 
+## Our own video clips
+
+Reels look best with real clips from our trips. To add some, put the videos (from trips, customers with their
+permission, or suppliers) in a folder named after the place, for example `Munnar tea gardens`, then:
+
+```
+cd marketing
+node add-clips.js "C:\Users\me\Videos\Munnar tea gardens"
+git add clips && git commit -m "Clips: Munnar" && git push
+```
+
+Each clip is cut to 15 seconds, made smaller, and saved without sound or the phone's details (location,
+phone model) in `marketing/clips/<place>/`. The Reels use our own clips first for any day whose place matches
+the folder name, and fill the rest from Pixabay and Wikimedia Commons. Name folders after places as the
+packages do (Munnar, Alleppey houseboat, Dal Lake, Gulmarg, Baga beach).
+
 ## One-time setup
 
 Add each value below under **GitHub repo → Settings → Secrets and variables → Actions → New

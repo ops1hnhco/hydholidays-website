@@ -471,9 +471,9 @@ const title = {
 const video = await renderReel({ title, scenes, look, music: pickMusic(now), dir: OUT_DIR, out: path.join(OUT_DIR, 'video.mp4') });
 
 const link = `${SITE}/${pkg ? pkg.page : ''}`;
-const names = [...new Set(clips.map(c => c.credit).filter(Boolean))];
+const stock = clips.filter(c => !c.own), names = [...new Set(stock.map(c => c.credit).filter(Boolean))];
 const photoCredits = [...new Set([photo, ...stills].filter(Boolean).map(p => p.credit))];
-const credit = [names.length && `🎥 Video: ${names.join(', ')} on ${clips[0].site}`, photoCredits.length && `📷 ${photoCredits.join('; ')}`]
+const credit = [names.length && `🎥 Video: ${names.join(', ')} on ${stock[0].site}`, photoCredits.length && `📷 ${photoCredits.join('; ')}`]
   .filter(Boolean).map((c, i) => `${i ? '\n' : '\n\n'}${c}`).join('');
 const out = {
   facebook: `${post.facebook.trim()}\n\n${link}${credit}`,

@@ -12,7 +12,7 @@ import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import ffmpegPath from 'ffmpeg-static';
 import sharp from 'sharp';
 import { z } from 'zod';
-import { download, ffmpeg, hasKey, searchCommons, searchPhotos, searchVideos } from './media.js';
+import { download, ffmpeg, hasKey, ownClips, searchCommons, searchPhotos, searchVideos } from './media.js';
 import { CONTACT, SANS, SERIF, SHADOW, brand, contactFont, draw, fit, loadLogo, logo, paletteFor, pattern } from './styles.js';
 
 const W = 1080, H = 1920;
@@ -30,9 +30,10 @@ const Picks = z.object({
 // Three frames of a clip side by side, or the photo, as a small JPEG.
 async function look(c, dir) {
   const file = path.join(dir, 'preview'), strip = path.join(dir, 'strip.jpg');
-  await download(c.preview, file);
-  if (c.files) ffmpeg(['-i', file, '-vf', `fps=3/${Math.max(1, c.duration)},scale=300:-2,tile=3x1`, '-frames:v', '1', strip]);
-  return (await sharp(fs.readFileSync(c.files ? strip : file)).resize(900, 600, { fit: 'inside' }).jpeg({ quality: 78 }).toBuffer()).toString('base64');
+  if (c.own) fs.copyFileSync(c.file, file); else await download(c.preview, file);
+  const video = c.files || c.own;
+  if (video) ffmpeg(['-i', file, '-vf', `fps=3/${Math.max(1, c.duration)},scale=300:-2,tile=3x1`, '-frames:v', '1', strip]);
+  return (await sharp(fs.readFileSync(video ? strip : file)).resize(900, 600, { fit: 'inside' }).jpeg({ quality: 78 }).toBuffer()).toString('base64');
 }
 
 // Returns up to two chosen items of the pool for each scene.
@@ -51,7 +52,7 @@ async function choose(client, model, post, scenes, pool, what, dir) {
 
 ${list}
 
-Give each scene the one or two items that suit it best, best first; two only if they are clearly different views. Use an item once only, and try to cover as many scenes as you can, but leave a scene out if none is right. An item must show the place in the scene's label, or an unmistakable example of what the label or its detail says in that same region: for "Day 2: Munnar Tea Gardens", tea hills in Kerala; for "Day 4: Alleppey Houseboat", a Kerala houseboat or backwaters. A similar-looking place elsewhere is not acceptable, and neither is an item whose tags name a different place. The opening scene can be any striking view of the trip. The picture is cropped to a tall 9:16 frame around its centre, so the subject should be near the middle. Prefer bright, lively pictures with movement: water, boats, people walking, drone views. Reject animation, AI-generated or heavily filtered pictures, watermarks, text, logos, flags, close-up recognisable faces, children as the main subject, and dark or shaky footage. Leaving a scene out is far better than a misleading picture.` });
+Give each scene the one or two items that suit it best, best first; two only if they are clearly different views. Use an item once only, and try to cover as many scenes as you can, but leave a scene out if none is right. An item must show the place in the scene's label, or an unmistakable example of what the label or its detail says in that same region: for "Day 2: Munnar Tea Gardens", tea hills in Kerala; for "Day 4: Alleppey Houseboat", a Kerala houseboat or backwaters. A similar-looking place elsewhere is not acceptable, and neither is an item whose tags name a different place. The opening scene can be any striking view of the trip. The picture is cropped to a tall 9:16 frame around its centre, so the subject should be near the middle. Items marked "our own clip" were filmed by us at the place named in their tags: use them wherever they fit, before stock footage. Prefer bright, lively pictures with movement: water, boats, people walking, drone views. Reject animation, AI-generated or heavily filtered pictures, watermarks, text, logos, flags, close-up recognisable faces, children as the main subject, and dark or shaky footage. Leaving a scene out is far better than a misleading picture.` });
   const res = await client.beta.messages.parse({
     model, max_tokens: 6000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     output_config: { effort: 'medium', format: betaZodOutputFormat(Picks) },
@@ -70,9 +71,10 @@ const describe = s => (s.title ? `the opening shot, any striking view of ${s.pla
 
 // Candidates for all the scenes together: each search adds a few in turn, so no search crowds out the others.
 // Stock searches match loosely ("Fort Kochi" finds forts in Europe), so tags must name one of the trip's places.
-async function findPool(post, queries, searches, skip, name) {
+async function findPool(post, queries, searches, skip, name, first = []) {
   const words = [...(post.place_words || []), post.place || ''].flatMap(w => w.toLowerCase().split(/\s+/)).filter(w => w.length > 2);
-  const seen = new Set(skip), lists = [];
+  const seen = new Set(skip), lists = [first.filter(c => words.some(w => c.tags.toLowerCase().includes(w))).slice(0, 16)];
+  if (lists[0].length) console.log(`Our own clips: ${lists[0].length} about the trip`);
   for (const q of [...new Set(queries.filter(Boolean))].slice(0, 14)) {
     for (const search of searches) {
       try {
@@ -84,7 +86,7 @@ async function findPool(post, queries, searches, skip, name) {
     }
   }
   const pool = [];
-  for (let i = 0; i < PER_SEARCH; i++) for (const l of lists) if (l[i] && pool.length < MAX_POOL) pool.push(l[i]);
+  for (let i = 0; i < 16; i++) for (const l of lists) if (l[i] && pool.length < MAX_POOL) pool.push(l[i]);
   return pool;
 }
 
@@ -92,19 +94,20 @@ async function findPool(post, queries, searches, skip, name) {
 // without a picture is simply left without. Returns [title, ...scenes], each { label, place, detail, clips, photos }.
 export async function findFootage(client, model, post, used, dir) {
   const scenes = [{ title: true, place: post.place || post.topic }, ...post.scenes.slice(0, MAX_SCENES)].map(s => ({ ...s, clips: [], photos: [] }));
-  if (!hasKey()) return scenes;
+  const own = ownClips();
+  if (!hasKey() && !own.length) return scenes;
   const exact = search => q => search(q, { exact: true });
   const queries = [...post.scenes.map(s => s.query), ...(post.footage_queries || []), ...post.photo_queries];
   try {
-    const picks = await choose(client, model, post, scenes, await findPool(post, queries, [exact(searchVideos)], used, 'Video'), 'Clip', dir);
+    const picks = await choose(client, model, post, scenes, await findPool(post, queries, hasKey() ? [exact(searchVideos)] : [], used, 'Video', own), 'Clip', dir);
     for (const [i, list] of picks.entries()) for (const [n, c] of (list || []).entries()) {
-      try { scenes[i].clips.push({ ...c, file: await download(c.files[0].url, path.join(dir, `clip-${i}-${n}.mp4`)) }); scenes[i].done = true; }
+      try { scenes[i].clips.push({ ...c, file: c.own ? c.file : await download(c.files[0].url, path.join(dir, `clip-${i}-${n}.mp4`)) }); scenes[i].done = true; }
       catch (err) { console.log(`  ${c.url}: download failed: ${err.message}`); }
     }
   } catch (err) { console.log(`Choosing clips failed: ${err.message}`); }
   try {
     const missing = scenes.filter(s => !s.done);
-    if (missing.length) {
+    if (missing.length && hasKey()) {
       const wanted = [...missing.filter(s => !s.title).flatMap(s => [s.query, s.place]), ...(missing.some(s => s.title) ? post.photo_queries : [])];
       const picks = await choose(client, model, post, scenes, await findPool(post, wanted, [exact(searchPhotos), searchCommons], used, 'Photo'), 'Photo', dir);
       for (const [i, list] of picks.entries()) for (const c of list || []) {

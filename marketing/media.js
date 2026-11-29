@@ -4,6 +4,8 @@
 // search that finds nothing is retried with its first words dropped ("Ha Long Bay Vietnam" -> "Vietnam").
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ffmpegPath from 'ffmpeg-static';
 
 const MAX_BYTES = 150e6; // skip video files bigger than this
@@ -85,6 +87,24 @@ export async function searchCommons(query) {
     .map(p => ({ id: `commons-${p.title}`, image: p.thumburl, preview: p.thumburl, url: p.descriptionurl,
       tags: `${p.title.replace(/^File:|\.\w+$/g, '')}; ${text(p.extmetadata.ImageDescription?.value).slice(0, 150)}`,
       credit: `Photo: ${text(p.extmetadata.Artist?.value).slice(0, 40) || 'Wikimedia Commons'} (${p.extmetadata.LicenseShortName.value}, Wikimedia Commons)` }));
+}
+
+// Our own clips (add-clips.js): clips/<place>/*.mp4, with the place's name in clips/<place>/place.txt.
+const CLIPS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'clips');
+export function ownClips() {
+  if (!fs.existsSync(CLIPS)) return [];
+  return fs.readdirSync(CLIPS).filter(d => fs.existsSync(path.join(CLIPS, d, 'place.txt'))).flatMap(d => {
+    const place = fs.readFileSync(path.join(CLIPS, d, 'place.txt'), 'utf8').trim();
+    return fs.readdirSync(path.join(CLIPS, d)).filter(f => f.endsWith('.mp4')).map(f => {
+      const file = path.join(CLIPS, d, f);
+      let duration = 0;
+      try { execFileSync(ffmpegPath, ['-i', file], { stdio: 'pipe' }); } catch (err) {
+        const m = String(err.stderr).match(/Duration: (\d+):(\d+):([\d.]+)/);
+        if (m) duration = m[1] * 3600 + m[2] * 60 + +m[3];
+      }
+      return { id: `own-${d}/${f}`, own: true, duration, tags: `${place} (our own clip)`, url: `clips/${d}/${f}`, file, preview: file };
+    });
+  }).filter(c => c.duration >= 2);
 }
 
 export async function download(url, file) {
