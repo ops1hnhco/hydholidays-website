@@ -175,7 +175,7 @@ Setup: the same `ANTHROPIC_API_KEY` secret as the social agent. To try it withou
 
 # WhatsApp offers agent
 
-`whatsapp.js` turns supplier offers shared in WhatsApp groups into blog posts and social posts,
+`whatsapp.js` turns supplier offers shared in WhatsApp groups into packages on the website and social posts,
 after you approve each one on WhatsApp.
 
 1. It stays logged in to WhatsApp Web as a **spare number** that is a member of your supplier
@@ -189,16 +189,17 @@ after you approve each one on WhatsApp.
 
    | Reply | What happens |
    |---|---|
-   | `yes 12` | Publishes offer 12 at the price shown |
-   | `yes 12 24999` | Publishes at ₹24,999 instead |
-   | `yes 12 no price` | Publishes without a price ("ask for a quote") |
+   | `yes 12` | Publishes offer 12 at the price shown (it must be per person; otherwise you're asked for one) |
+   | `yes 12 24999` | Publishes at ₹24,999 per person instead |
+   | `yes 12 no price` | Publishes without a price ("ask for a quote"): a blog article and social posts, not a package |
    | `no 12` | Skips it |
    | `list` | Shows offers waiting for a reply |
    | `check` | Reads the groups now instead of waiting for 11:00/17:00 |
 
-5. On `yes`, it starts **Daily blog** and **Daily social post** on GitHub with the offer. They skip
-   their web research and write an "Offers" blog article and the Facebook, Instagram, X and YouTube
-   posts from the approved details only. Results are in GitHub → Actions as usual.
+5. On `yes`, it starts **Add package** on GitHub: the offer goes on the website's Packages page with its own
+   page, and then **Daily social post** posts it like our other packages (day-by-day Reel, price from its
+   page). It comes off the site by itself after its book-by date. An offer without a price can't be a
+   package, so it gets an "Offers" blog article and social posts instead. Results are in GitHub → Actions.
 
 **Risk.** WhatsApp has no official way to read groups, so this uses Baileys, an unofficial WhatsApp
 Web library. WhatsApp's terms do not allow it and it can ban the number. Use a spare SIM only, never

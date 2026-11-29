@@ -51,7 +51,7 @@ Each holiday package has its own page (`kashmir-tour-package.html`, `kerala-tour
 from the package list in `app.js` plus the copy in `scripts/build-package-pages.js`. After changing a price,
 itinerary or adding a package, run `node scripts/build-package-pages.js`; it rebuilds those pages and `sitemap.xml`.
 
-Supplier offers posted from the Travel Offers tool go through the **Add package** workflow
+Supplier offers you approve on WhatsApp (`marketing/whatsapp.js`) go through the **Add package** workflow
 (`.github/workflows/add-package.yml` → `marketing/add-package.js`): Claude writes the card and page copy, the package
 is added to the top of the `P` list, and its page copy is kept in `scripts/package-offers.json` (not in `EXTRA`).
 Expired offers come down by themselves: each keeps its book-by date, the website hides its card the day after,

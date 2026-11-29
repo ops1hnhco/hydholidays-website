@@ -1,5 +1,6 @@
 # Adds an approved offer to the package list on www.hydholidays.com/packages.html, with its own package page,
-# and commits it to main (which publishes the site). Started by the Travel Offers tool ("Post to website").
+# commits it to main (which publishes the site), then starts Daily social post for it. Started by the WhatsApp
+# offers agent (marketing/whatsapp.js) when the owner approves an offer, or by hand.
 # Uses the same ANTHROPIC_API_KEY secret as the daily blog.
 name: Add package
 
@@ -22,6 +23,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write # to start Daily social post
 
 jobs:
   add:
@@ -37,6 +39,7 @@ jobs:
       - run: npm ci
         working-directory: marketing
       - name: Add the package
+        id: add
         if: github.event_name != 'schedule'
         working-directory: marketing
         run: node add-package.js ${{ inputs.dry_run && '--dry-run' || '' }}
@@ -59,3 +62,9 @@ jobs:
           git push
         env:
           OFFER: ${{ inputs.offer }}
+      - name: Post it on social media
+        if: ${{ github.event_name != 'schedule' && !inputs.dry_run && steps.add.outputs.package != '' }}
+        run: gh workflow run social-post.yml --ref main -f dry_run=false -f package="$PACKAGE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ steps.add.outputs.package }}

@@ -179,3 +179,4 @@ extras[name] = extra;
 fs.writeFileSync(OFFERS_FILE, JSON.stringify(extras, null, 2) + '\n');
 execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-package-pages.js')], { stdio: 'inherit' });
 console.log(`${previous ? 'Updated' : 'Added'} ${name}: ${slug}-tour-package.html`);
+if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `package=${name}\n`);
