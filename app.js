@@ -225,8 +225,12 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   const clearErr=()=>{q('dq-err').hidden=true;['name','phone','email'].forEach(f=>{q('dq-'+f).removeAttribute('aria-invalid');q('dq-'+f+'-e').hidden=true})};
   document.addEventListener('click',e=>{const p=e.target.closest('[data-plan]');if(p){e.preventDefault();openEnq('',{plan:true});return}
     const b=e.target.closest('[data-enq]');if(b){e.preventDefault();openEnq(b.dataset.enq)}});
-  {const sp=new URLSearchParams(location.search);if(/^\d{4}-\d{2}$/.test(sp.get('m')||'')&&sp.get('m')>=monthIn.min)monthIn.value=sp.get('m');
-   const pax=sp.get('pax');if(pax&&[...q('dq-pax').options].some(o=>o.text===pax))q('dq-pax').value=pax;}
+  // Travel month and travellers from the homepage search: read from the URL, kept for this browser session so they
+  // follow the customer from the results to a package page.
+  {const sp=new URLSearchParams(location.search);let m=sp.get('m'),pax=sp.get('pax');
+   try{if(m||pax)sessionStorage.setItem('hh-trip',JSON.stringify({m,pax}));else({m,pax}=JSON.parse(sessionStorage.getItem('hh-trip')||'{}'))}catch(_){}
+   if(/^\d{4}-\d{2}$/.test(m||'')&&m>=monthIn.min)monthIn.value=m;
+   if(pax&&[...q('dq-pax').options].some(o=>o.text===pax))q('dq-pax').value=pax;}
   q('dq-close').addEventListener('click',()=>dlg.close());
   // Ignore a second tap of a double-tap on Send that lands on this button as the result appears.
   q('dq-back').addEventListener('click',()=>{if(Date.now()-shownAt<700)return;if(q('dq-fail').hidden)dlg.close();else show(true)});
