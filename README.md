@@ -70,11 +70,15 @@ We don't offer visa assistance, flight booking or travel insurance, and the site
 ## Design system and shared layout
 - `style.css` holds the design tokens (ivory, charcoal, deep teal, muted gold; Gloock headings, Figtree text;
   type scale, spacing, radii) and every component. Fonts are self-hosted in `fonts/` (SIL Open Font License).
-- Brand files are in `images/brand/` (wordmark, compact wordmark, H&H monogram, seal, app icons, social image);
+- The circular H&H seal (`images/brand/seal.png`, same file as `logo.png`) is the logo in the header and footer.
+  Other brand files in `images/brand/` (H&H monogram, app icons, social image, unused wordmark drafts);
   `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` and `site.webmanifest` sit at the site root.
 - The header, footer, Call/WhatsApp bar and the icon and font links are written into every page by
   `node scripts/apply-layout.js`. Change them there, run it, then run `node scripts/build-package-pages.js`
   (package pages and blog posts copy their layout from `packages.html`).
+- The homepage hero rotates three photos (`images/hero/`, credited on `credits.html`); only the first loads up front.
+  `app.js` also runs the reading progress bar, the Back to top button under WhatsApp, and moves the floating
+  Call/WhatsApp buttons out of the way while they would cover a form control.
 - Package cards and filters live in `app.js`. A package's price basis defaults to "per person, twin sharing"
   (or "land only" for euro tours); set `b` on a package when it differs, e.g. group prices.
 - Reviews show on the homepage only from the `REVIEWS` list in `app.js`, and each needs a public link to the

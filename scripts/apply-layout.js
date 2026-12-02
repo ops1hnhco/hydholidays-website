@@ -20,9 +20,12 @@ const NAV = [
 const phoneIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
 const waIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>';
 
-const header = current => `<a class="skip" href="#top">Skip to content</a>
+const topIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+
+const header = current => `<div class="progress" aria-hidden="true"><span></span></div>
+<a class="skip" href="#top">Skip to content</a>
 <header><div class="wrap">
-  <a class="brand" href="./" aria-label="Hyderabad Holidays Co., home"><img class="wordmark wordmark-light" src="images/brand/wordmark-compact.svg" alt="Hyderabad Holidays Co." width="291" height="36"><img class="wordmark wordmark-dark" src="images/brand/wordmark-compact-dark.svg" alt="" width="291" height="36"></a>
+  <a class="brand" href="./" aria-label="Hyderabad Holidays Co., home"><img class="seal" src="images/brand/seal.png" alt="" width="48" height="48"><span class="brand-name">Hyderabad Holidays Co.<small>Travel &amp; Holiday Services</small></span></a>
   <nav id="nav" aria-label="Main"><ul>${NAV.map(([h, t]) => `<li><a href="${h}"${h === current ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}<li class="nav-cta"><a href="contact.html#enquire" data-plan>Plan my trip</a></li></ul></nav>
   <a class="hdr-call" href="tel:+917075040406" aria-label="Call +91 70750 40406">${phoneIcon}</a>
   <button class="menu-btn" type="button" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
@@ -30,14 +33,14 @@ const header = current => `<a class="skip" href="#top">Skip to content</a>
 </div></header>`;
 
 const FOOTER = `<footer><div class="wrap">
-  <div class="ft-brand"><img src="images/brand/wordmark-dark.svg" alt="Hyderabad Holidays Co., Travel &amp; Holiday Services" width="420" height="52" style="height:52px;width:auto"><p class="about-line" style="margin:14px 0 16px">Domestic and international tour packages for travellers from Hyderabad, planned at our office in KPHB, Kukatpally.</p><img class="seal" src="images/brand/seal.png" alt="Hyderabad Holidays Co. seal" width="64" height="64" loading="lazy"></div>
+  <div class="ft-brand"><a class="brand" href="./" aria-label="Hyderabad Holidays Co., home"><img class="seal" src="images/brand/seal.png" alt="" width="64" height="64" loading="lazy"><span class="brand-name">Hyderabad Holidays Co.<small>Travel &amp; Holiday Services</small></span></a><p class="about-line">Domestic and international tour packages, planned at our office in KPHB, Kukatpally.</p></div>
   <div><p class="ft-title">Packages</p><ul><li><a href="packages.html?r=in">Domestic packages</a></li><li><a href="packages.html?r=intl">International packages</a></li><li><a href="packages.html?type=europe">Europe tours</a></li><li><a href="pricing.html">How pricing works</a></li></ul></div>
   <div><p class="ft-title">Plan</p><ul><li><a href="travel-assistant.html">Trip planner</a></li><li><a href="hotels.html">Hotels &amp; transfers</a></li><li><a href="blog.html">Travel news</a></li><li><a href="faq.html">FAQs</a></li></ul></div>
   <div><p class="ft-title">Company</p><ul><li><a href="about.html">About us</a></li><li><a href="contact.html">Contact us</a></li><li><a href="terms.html">Terms &amp; conditions</a></li><li><a href="privacy.html">Privacy policy</a></li><li><a href="refund.html">Cancellation &amp; refund</a></li><li><a href="shipping.html">Service delivery</a></li><li><a href="disclaimer.html">Disclaimer</a></li><li><a href="credits.html">Photo credits</a></li></ul></div>
   <div><p class="ft-title">Visit or call</p><ul><li><a href="tel:+917075040406">+91 70750 40406</a></li><li><a class="wa-link" href="https://wa.me/917075040406" target="_blank" rel="noopener">WhatsApp us</a></li><li><a href="mailto:contact@hydholidays.com">contact@hydholidays.com</a></li><li>Flat No. 406, 4th Floor, Gayathri Residency, KPHB 6th Phase Road, near MedPlus, Kukatpally, Hyderabad, Telangana 500085</li><li>Mon–Sat, 10:00–19:30</li></ul></div>
   <div class="legal"><span>© 2026 Hyderabad Holidays Co. · GSTIN 36APXPL3799R1ZC</span><span>Prices shown are starting prices per person. Your written quote is final.</span></div>
 </div></footer>
-<nav class="mbar" aria-label="Call or WhatsApp"><a class="call" href="tel:+917075040406" aria-label="Call us on +91 70750 40406">${phoneIcon}<span>Call</span></a><a class="wa" href="https://wa.me/917075040406" target="_blank" rel="noopener" aria-label="WhatsApp us">${waIcon}<span>WhatsApp</span></a></nav>`;
+<nav class="mbar" aria-label="Call or WhatsApp"><a class="call" href="tel:+917075040406" aria-label="Call us on +91 70750 40406">${phoneIcon}<span>Call</span></a><a class="wa" href="https://wa.me/917075040406" target="_blank" rel="noopener" aria-label="WhatsApp us">${waIcon}<span>WhatsApp</span></a><button type="button" class="totop" aria-label="Back to top">${topIcon}</button></nav>`;
 
 const currentFor = f => {
   if (f.startsWith('blog/')) return 'blog.html';
@@ -61,7 +64,7 @@ for (const f of files) {
     .replace('<meta name="twitter:card" content="summary">', '<meta name="twitter:card" content="summary_large_image">')
     .replace(/"logo":"https:\/\/www\.hydholidays\.com\/logo\.png","image":"https:\/\/www\.hydholidays\.com\/logo\.png"/, '"logo":"https://www.hydholidays.com/images/brand/icon-512.png","image":"https://www.hydholidays.com/images/brand/og-default.jpg"');
   // body: skip link + header, footer + contact bar
-  s = s.replace(/(<a class="skip"[^>]*>[^<]*<\/a>\s*)?<header>[\s\S]*?<\/header>/, header(currentFor(f)))
+  s = s.replace(/(<div class="progress"[^>]*><span><\/span><\/div>\s*)?(<a class="skip"[^>]*>[^<]*<\/a>\s*)?<header>[\s\S]*?<\/header>/, header(currentFor(f)))
     .replace(/<footer>[\s\S]*?<\/footer>\s*<(div|nav) class="mbar"[\s\S]*?<\/\1>(?=<script|\s*<script)/, FOOTER);
   if (s !== before) { fs.writeFileSync(file, s); n++; }
 }

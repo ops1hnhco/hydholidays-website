@@ -85,9 +85,12 @@ test.describe('finding a trip', () => {
   test('homepage states the offer and where trips start', async ({ page }) => {
     await setup(page);
     await page.goto('/');
-    await expect(page.locator('h1')).toHaveText('Domestic & International Tour Packages from Hyderabad');
-    await expect(page.getByRole('link', { name: 'Explore Tour Packages' })).toBeVisible();
-    await expect(page.getByText('Where trips start:')).toBeVisible();
+    await expect(page.locator('h1')).toHaveText('Tour Packages from Hyderabad');
+    await expect(page.locator('.hero .btn')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Explore Packages' })).toBeVisible();
+    await expect(page.locator('.starts-note')).toContainText('Travel from Hyderabad to the start');
+    await expect(page.locator('header .brand img.seal')).toHaveAttribute('src', /seal\.png/);
+    await expect(page.locator('header .brand')).toHaveAttribute('href', './');
   });
 
   test('domestic search carries month and travellers into the enquiry', async ({ page }) => {
@@ -206,8 +209,8 @@ test.describe('enquiries', () => {
 
   test('a failed send keeps the details and offers WhatsApp', async ({ page }) => {
     await setup(page, { fail: true });
-    await page.goto('/');
-    await page.getByRole('link', { name: 'Plan My Trip', exact: true }).click();
+    await page.goto('/packages.html?q=Somewhere');
+    await page.locator('#empty-enq').click();
     await page.fill('#dq-name', 'QA Solo');
     await page.fill('#dq-phone', '98765 43210');
     await page.fill('#dq-dest', 'Ladakh');
@@ -218,16 +221,80 @@ test.describe('enquiries', () => {
   });
 });
 
+test.describe('hero carousel, floating buttons and progress bar', () => {
+  test('carousel has working controls and a pause button, and the text stays put', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    const slides = page.locator('#slides .slide');
+    await expect(slides).toHaveCount(3);
+    await expect(slides.nth(0)).toHaveClass(/on/);
+    const h1 = await page.locator('h1').boundingBox();
+    await page.getByRole('button', { name: 'Next photo' }).click();
+    await expect(slides.nth(1)).toHaveClass(/on/);
+    await expect(page.locator('#hero-dots button').nth(1)).toHaveAttribute('aria-current', 'true');
+    await page.getByRole('button', { name: /Show photo 3/ }).click();
+    await expect(slides.nth(2)).toHaveClass(/on/);
+    await page.getByRole('button', { name: 'Previous photo' }).click();
+    await expect(slides.nth(1)).toHaveClass(/on/);
+    expect(await page.locator('h1').boundingBox()).toEqual(h1);
+    const pause = page.locator('#hero-pause');
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    await expect(pause).toHaveText('Play');
+  });
+
+  test('carousel does not auto-play when reduced motion is preferred', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await setup(page);
+    await page.goto('/');
+    await expect(page.locator('#hero-pause')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('back to top sits below WhatsApp, appears after scrolling and returns to the top', async ({ page }) => {
+    await setup(page);
+    await page.goto('/kashmir-5n6d-tour-package.html');
+    const top = page.getByRole('button', { name: 'Back to top' });
+    await expect(top).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await expect(top).toBeVisible();
+    const wa = await page.locator('.mbar .wa').boundingBox(), tb = await top.boundingBox();
+    expect(tb.y).toBeGreaterThan(wa.y + wa.height - 1);
+    expect(Math.abs((tb.x + tb.width / 2) - (wa.x + wa.width / 2))).toBeLessThan(2);
+    expect(tb.width).toBeGreaterThanOrEqual(44);
+    await top.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5);
+    await expect(top).toBeHidden();
+  });
+
+  test('progress bar runs from 0 to 100% and hides on short pages', async ({ page }) => {
+    await setup(page);
+    await page.goto('/packages.html');
+    const scale = () => page.evaluate(() => +(/scaleX\(([\d.]+)\)/.exec(document.querySelector('.progress span').style.transform) || [0, 0])[1]);
+    expect(await scale()).toBe(0);
+    await page.evaluate(() => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
+    await expect.poll(scale).toBeGreaterThan(0.4);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(scale).toBe(1);
+    await page.setViewportSize({ width: 1366, height: 4000 });
+    await page.goto('/about.html');
+    await expect(page.locator('.progress')).toBeHidden();
+  });
+});
+
 test.describe('mobile', () => {
-  test('call and WhatsApp bar never covers page content', async ({ page }, info) => {
+  test('floating buttons never cover the footer or a form control', async ({ page }, info) => {
     test.skip(!isMobile(info), 'phones only');
     await setup(page);
     for (const url of ['/', '/kashmir-5n6d-tour-package.html', '/contact.html']) {
       await page.goto(url);
-      await expect(page.getByRole('link', { name: 'Call us on +91 70750 40406' })).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-      const gap = await page.evaluate(() => document.querySelector('.mbar').getBoundingClientRect().top - document.querySelector('footer').getBoundingClientRect().bottom);
-      expect(gap, url).toBeGreaterThanOrEqual(-1);
+      await page.waitForTimeout(300);
+      const covered = await page.evaluate(() => {
+        const bar = document.querySelector('.mbar'); if (getComputedStyle(bar).visibility === 'hidden') return [];
+        const r = bar.getBoundingClientRect();
+        return [...document.querySelectorAll('footer a, form input:not(.hp), form select, form button')].filter(el => { const c = el.getBoundingClientRect(); return c.width && c.right > r.left && c.left < r.right && c.bottom > r.top && c.top < r.bottom; }).map(el => el.textContent.trim() || el.id);
+      });
+      expect(covered, url).toEqual([]);
     }
   });
 });

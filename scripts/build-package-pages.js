@@ -396,8 +396,7 @@ for (const x of P) {
   const main = `<main id="top">
 <div class="pk-hero" data-view-item="${esc(x.n)}|${file.replace('.html', '')}|${x.d}|${x.p}|${x.cur === '€' ? 'EUR' : 'INR'}">${imgPath(x) ? `<img class="pk-photo" src="${imgPath(x)}" alt="" width="800" height="450" fetchpriority="high" style="background-image:${x.g}">` : `<div class="pk-photo" style="background-image:${x.g}"></div>`}<div class="wrap">
   <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${esc(x.n)}</div>
-  <p class="eyebrow" style="margin-top:14px">${x.d} · ${intl ? 'International' : 'India'} · Starts in ${esc(from)}</p>
-  <h1>${esc(h1)}</h1>
+  <h1 style="margin-top:12px">${esc(h1)}</h1>
   <p>${esc(intro)}</p>
 </div></div>
 <div class="wrap"><div class="facts">

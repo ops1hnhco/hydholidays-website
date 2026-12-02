@@ -159,6 +159,62 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   const rv=$('#reviews');
   if(rv&&REVIEWS.length){rv.querySelector('.revs').innerHTML=REVIEWS.map(r=>`<figure class="rev"><span class="stars" role="img" aria-label="${r.stars} out of 5 stars">${'★'.repeat(r.stars)}${'☆'.repeat(5-r.stars)}</span><blockquote><q>${esc(r.text)}</q></blockquote><figcaption class="who"><b>${esc(r.name)}</b> · <a href="${esc(r.url)}" target="_blank" rel="noopener">review on ${esc(r.source)}</a></figcaption></figure>`).join('');rv.hidden=false}
 
+
+  // ---- Homepage hero carousel: three photos crossfade behind fixed text ----
+  const slidesEl=$('#slides');
+  if(slidesEl){
+    const slides=[...slidesEl.querySelectorAll('.slide')],dots=$('#hero-dots'),pauseBtn=$('#hero-pause'),credit=$('#hero-credit');
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+    let i=0,timer=null,paused=reduce.matches,hold=false;
+    // Later slides load only after the page has finished loading
+    const loadAll=()=>slides.forEach(li=>li.querySelectorAll('[data-src],[data-srcset]').forEach(el=>{if(el.dataset.srcset){el.srcset=el.dataset.srcset;el.removeAttribute('data-srcset')}if(el.dataset.src){el.src=el.dataset.src;el.removeAttribute('data-src')}}));
+    if(document.readyState==='complete')setTimeout(loadAll,300);else addEventListener('load',()=>setTimeout(loadAll,300));
+    dots.innerHTML=slides.map((s,k)=>`<button type="button" aria-label="Show photo ${k+1}: ${s.getAttribute('aria-label').replace(/^\d+ of \d+: /,'')}"${k?'':' aria-current="true"'}></button>`).join('');
+    const show=(k,user)=>{loadAll();i=(k+slides.length)%slides.length;
+      slides.forEach((s,j)=>{s.classList.toggle('on',j===i);s.setAttribute('aria-hidden',j!==i)});
+      [...dots.children].forEach((d,j)=>d.setAttribute('aria-current',j===i));
+      credit.firstChild.textContent=slides[i].dataset.credit+' · ';
+      slidesEl.setAttribute('aria-live',user?'polite':'off')};
+    const stop=()=>{clearInterval(timer);timer=null};
+    const play=()=>{stop();if(!paused&&!hold&&!document.hidden)timer=setInterval(()=>show(i+1),6500)};
+    const setPaused=v=>{paused=v;pauseBtn.textContent=v?'Play':'Pause';pauseBtn.setAttribute('aria-pressed',v);pauseBtn.setAttribute('aria-label',v?'Play slideshow':'Pause slideshow');play()};
+    $('#hero-prev').addEventListener('click',()=>{show(i-1,true);play()});
+    $('#hero-next').addEventListener('click',()=>{show(i+1,true);play()});
+    dots.addEventListener('click',e=>{const b=e.target.closest('button');if(b){show([...dots.children].indexOf(b),true);play()}});
+    pauseBtn.addEventListener('click',()=>setPaused(!paused));
+    // Hovering or focusing the photo controls holds the rotation; it resumes afterwards
+    const ui=$('.hero-ui');['mouseenter','focusin'].forEach(ev=>ui.addEventListener(ev,()=>{hold=true;stop()}));['mouseleave','focusout'].forEach(ev=>ui.addEventListener(ev,()=>{hold=false;play()}));
+    document.addEventListener('visibilitychange',play);
+    reduce.addEventListener?.('change',()=>setPaused(reduce.matches));
+    setPaused(paused);
+  }
+
+  // ---- Reading progress bar above the header ----
+  const bar=$('.progress');
+  if(bar){const fillEl=bar.firstElementChild;let raf=0;
+    const update=()=>{raf=0;const max=document.documentElement.scrollHeight-innerHeight;
+      bar.hidden=max<=8;fillEl.style.transform=`scaleX(${max>0?Math.min(1,Math.max(0,scrollY/max)):0})`};
+    const queue=()=>{if(!raf)raf=requestAnimationFrame(update)};
+    addEventListener('scroll',queue,{passive:true});addEventListener('resize',queue);
+    if('ResizeObserver' in window)new ResizeObserver(queue).observe(document.body);
+    update()}
+
+  // ---- Back to top: below WhatsApp, shown once the visitor has scrolled down ----
+  const topBtn=$('.mbar .totop');
+  if(topBtn){const t=()=>topBtn.classList.toggle('show',scrollY>Math.min(600,innerHeight*.8));addEventListener('scroll',t,{passive:true});t();
+    topBtn.addEventListener('click',()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      const target=document.querySelector('.skip')||document.body;setTimeout(()=>{(document.querySelector('header .brand')||target).focus({preventScroll:true})},matchMedia('(prefers-reduced-motion: reduce)').matches?0:500)})}
+  // The floating buttons step aside while they would cover a form control (search, filters, enquiry fields)
+  const mb=$('.mbar');
+  if(mb){let raf=0;const ctl='form input:not([type=hidden]):not(.hp),form select,form textarea,form button,.filters .chip';
+    const check=()=>{raf=0;mb.classList.remove('dodge');const r=mb.getBoundingClientRect(),pad=8;
+      const hit=[...document.querySelectorAll(ctl)].some(el=>{if(el.closest('dialog'))return false;const c=el.getBoundingClientRect();return c.width&&c.right>r.left-pad&&c.left<r.right+pad&&c.bottom>r.top-pad&&c.top<r.bottom+pad});
+      mb.classList.toggle('dodge',hit)};
+    const q2=()=>{if(!raf)raf=requestAnimationFrame(check)};addEventListener('scroll',q2,{passive:true});addEventListener('resize',q2);check()}
+  // On phones, the floating buttons step aside while the keyboard is open for a form field
+  document.addEventListener('focusin',e=>{if(matchMedia('(max-width:700px)').matches&&e.target.matches('input,select,textarea'))document.body.classList.add('typing')});
+  document.addEventListener('focusout',()=>document.body.classList.remove('typing'));
+
   // ---- WhatsApp and phone ----
   const WA='https://wa.me/917075040406?text=';
   const h1=$('h1');
