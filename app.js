@@ -106,7 +106,9 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
 <ul class="hl">${x.t.slice(0,4).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
 <div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a><button type="button" class="btn ghost enq-btn" data-enq="${esc(x.n)}">Enquire</button></div></div></div></article>`};
   const groups=list=>{const out=[],seen={};list.forEach(x=>{if(!x.grp)return out.push([x]);if(!seen[x.grp])out.push(seen[x.grp]=[]);seen[x.grp].push(x)});out.forEach(g=>g.sort((a,b)=>nightsOf(a)-nightsOf(b)));return out};
-  const fill=(el,list,lim=99)=>{el.innerHTML=groups(list).slice(0,lim).map(g=>card(g)).join('')};
+  // Cards open on the shortest duration with the standard price basis (not a group-only price).
+  const first=g=>Math.max(0,g.findIndex(x=>!x.b));
+  const fill=(el,list,lim=99)=>{el.innerHTML=groups(list).slice(0,lim).map(g=>card(g,first(g))).join('')};
   document.addEventListener('click',e=>{const b=e.target.closest('.dur [data-v]');if(!b)return;const a=b.closest('.pkg');
     const all=a.closest('[data-list]');const pool=all&&all._list?all._list:P;
     const g=groups(pool.filter(x=>x.grp===a.dataset.grp))[0];const t=document.createElement('div');t.innerHTML=card(g,+b.dataset.v);
@@ -137,7 +139,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       const low=g=>Math.min(...g.map(x=>+x.p.replace(/,/g,'')*(x.cur==='€'?100:1)));
       if(srt==='price')gs.sort((a,b)=>low(a)-low(b));else if(srt==='days')gs.sort((a,b)=>nightsOf(a[0])-nightsOf(b[0]));
       else gs.sort((a,b)=>(a[0].r==='in'?0:1)-(b[0].r==='in'?0:1));
-      lst._list=list;lst.innerHTML=gs.map(g=>card(g)).join('');
+      lst._list=list;lst.innerHTML=gs.map(g=>card(g,first(g))).join('');
       cnt.textContent=gs.length?`${gs.length} destination${gs.length>1?'s':''}, ${list.length} package${list.length>1?'s':''}`:'No packages match';
       const place=esc(q);
       note.innerHTML=q?`<p>Showing packages for <b>${place}</b> · <a href="packages.html">Clear search</a></p>`:'';
@@ -207,7 +209,8 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
     </div></form>`;
   document.body.appendChild(dlg);
   const q=id=>dlg.querySelector('#'+id);
-  const show=fields=>{q('dq-fields').hidden=!fields;q('dq-done').hidden=fields};
+  let shownAt=0;
+  const show=fields=>{q('dq-fields').hidden=!fields;q('dq-done').hidden=fields;shownAt=Date.now()};
   const monthIn=q('dq-month');monthIn.min=monthAhead(0);monthIn.value=monthAhead(2);
   let cur=null,mode='package',lastSent='';
   const openEnq=(name,o={})=>{cur=o.plan||o.title?null:(P.find(x=>x.n===name)||null);mode=cur?'package':o.plan?'plan':'custom';
@@ -225,7 +228,8 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   {const sp=new URLSearchParams(location.search);if(/^\d{4}-\d{2}$/.test(sp.get('m')||'')&&sp.get('m')>=monthIn.min)monthIn.value=sp.get('m');
    const pax=sp.get('pax');if(pax&&[...q('dq-pax').options].some(o=>o.text===pax))q('dq-pax').value=pax;}
   q('dq-close').addEventListener('click',()=>dlg.close());
-  q('dq-back').addEventListener('click',()=>{if(q('dq-fail').hidden)dlg.close();else show(true)});
+  // Ignore a second tap of a double-tap on Send that lands on this button as the result appears.
+  q('dq-back').addEventListener('click',()=>{if(Date.now()-shownAt<700)return;if(q('dq-fail').hidden)dlg.close();else show(true)});
   dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
   q('dq-form').addEventListener('submit',e=>{e.preventDefault();clearErr();
     const name=q('dq-name').value.trim(),cc=q('dq-cc').value,num=q('dq-phone').value.trim(),em=q('dq-email').value.trim();

@@ -21,6 +21,9 @@ async function setup(page, { fail = false } = {}) {
     await new Promise(r => setTimeout(r, 400));
     return route.fulfill({ status: fail ? 500 : 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: !fail }) });
   });
+  // Interact only once app.js has run (it adds the enquiry dialog).
+  const goto = page.goto.bind(page);
+  page.goto = async (...a) => { const r = await goto(...a); await page.locator('dialog.enq-dlg').waitFor({ state: 'attached' }).catch(() => {}); return r; };
   return sent;
 }
 const events = page => page.evaluate(() => (window.dataLayer || []).map(e => [...e]).filter(e => e[0] === 'event'));
