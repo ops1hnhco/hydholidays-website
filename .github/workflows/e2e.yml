@@ -1,0 +1,52 @@
+# Playwright smoke tests in Chromium, Firefox and WebKit (desktop, plus Android and iPhone emulation)
+# for every push to a branch other than main and every pull request. Enquiries are mocked unless the
+# STAGING_ENQUIRY_URL repository variable points at a staging copy of api/enquiry.
+# Traces, screenshots and videos of failures are uploaded with the HTML report.
+name: Site tests
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Test a deployed preview instead of the branch (e.g. a Vercel preview URL)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit, mobile-chrome, mobile-safari]
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ startsWith(matrix.project, 'mobile-safari') && 'webkit' || (startsWith(matrix.project, 'mobile-chrome') && 'chromium' || matrix.project) }}
+      - run: npx playwright test --project=${{ matrix.project }}
+        env:
+          CI: 'true'
+          BASE_URL: ${{ inputs.base_url }}
+          STAGING_ENQUIRY_URL: ${{ vars.STAGING_ENQUIRY_URL }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.project }}
+          path: |
+            tests/playwright-report
+            tests/test-results
+          retention-days: 14

@@ -66,3 +66,29 @@ We don't offer visa assistance, flight booking or travel insurance, and the site
   visa and flight blog posts were removed. The Amplify build (`scripts/retired-pages.js`) publishes their old
   addresses as redirects to live pages, so old links and search results still work.
 - Everything removed is in the git history, in the commit before "Remove visa, flight and insurance services".
+
+## Design system and shared layout
+- `style.css` holds the design tokens (ivory, charcoal, deep teal, muted gold; Gloock headings, Figtree text;
+  type scale, spacing, radii) and every component. Fonts are self-hosted in `fonts/` (SIL Open Font License).
+- Brand files are in `images/brand/` (wordmark, compact wordmark, H&H monogram, seal, app icons, social image);
+  `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` and `site.webmanifest` sit at the site root.
+- The header, footer, Call/WhatsApp bar and the icon and font links are written into every page by
+  `node scripts/apply-layout.js`. Change them there, run it, then run `node scripts/build-package-pages.js`
+  (package pages and blog posts copy their layout from `packages.html`).
+- Package cards and filters live in `app.js`. A package's price basis defaults to "per person, twin sharing"
+  (or "land only" for euro tours); set `b` on a package when it differs, e.g. group prices.
+- Reviews show on the homepage only from the `REVIEWS` list in `app.js`, and each needs a public link to the
+  review on Google, JustDial or Sulekha.
+- Destination photos come from Wikimedia Commons under CC licences; every one is credited on `credits.html`.
+
+## 404 page
+`404.html` is the branded "page not found" page. On AWS Amplify, set the rewrite rule
+`/<*>` → `/404.html` with type **404 (Rewrite)** in **Hosting → Rewrites and redirects**, replacing any rule that
+sends unknown addresses to `index.html`.
+
+## Tests
+`tests/` holds Playwright smoke tests (navigation, titles and descriptions on every page, icons, search and
+filters, package selection, enquiries with a mocked API, 404, mobile contact bar). They run on every branch push
+in Chromium, Firefox and WebKit (`.github/workflows/e2e.yml`). Locally: `cd tests && npm ci && npx playwright test`.
+Set the `STAGING_ENQUIRY_URL` repository variable to a staging copy of `api/enquiry` to send real test enquiries;
+without it, enquiries are mocked and nothing reaches the inbox.

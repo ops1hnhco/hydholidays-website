@@ -40,6 +40,7 @@ const EXTRA = {
     intro: 'Two nights in Srinagar with a shikara ride and a day in Sonamarg, two nights in Pahalgam among its valleys, and a night in Gulmarg before flying home.',
     best: 'March to October for gardens and meadows; December to February for snow in Gulmarg.',
     incl: ['2 nights in Srinagar, 2 in Pahalgam and 1 in Gulmarg in 3-star hotels, with breakfast and dinner', 'One-hour shikara ride on Dal Lake', 'Private car with driver for transfers and sightseeing', 'Pickup and drop at Srinagar airport'],
+    dinner: true,
     excl: ['Gondola tickets, pony rides and local union taxis at Sonamarg, Pahalgam and Gulmarg', 'Entry tickets'],
     days: ['kashmir-srinagar', 'kashmir-sonamarg', 'kashmir-pahalgam', 'kashmir-pahalgam', 'kashmir-gulmarg', 'kashmir'] },
   'Kashmir Getaway': { place: 'Kashmir', title: 'Kashmir tour package from Hyderabad: Srinagar and Pahalgam',
@@ -325,87 +326,121 @@ if (fs.existsSync(offersFile)) Object.assign(EXTRA, JSON.parse(fs.readFileSync(o
 
 const tpl = fs.readFileSync(path.join(root, 'packages.html'), 'utf8');
 const head = tpl.slice(0, tpl.indexOf('<main id="top">'));
-const foot = tpl.slice(tpl.indexOf('</main>'));
+const foot = tpl.slice(tpl.indexOf('</main>') + '</main>'.length);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const ld = o => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
 const money = x => (x.cur || '₹') + x.p;
+const basis = x => x.b || (x.cur === '€' ? 'per person, twin sharing, land only' : 'per person, twin sharing');
+// Where the tour starts and ends, read from the first and last day of the itinerary.
+const startCity = x => { const m = /^Arrive (?:in )?([^,:;]+)/.exec(x.i[0] || ''); return m ? m[1].replace(/\s+and\s+[a-z].*$/, '').trim() : ''; };
+const endCity = x => {
+  const m = /(?:drop at|drive (?:down |back )?to|departure from|ends in|disembark in|return to|then drive to)\s+(?:the\s+)?([A-Z][A-Za-z]+(?:\s(?:or\s)?[A-Z][A-Za-z]+)*)/i.exec(x.i[x.i.length - 1] || '');
+  const c = m ? m[1].replace(/(?:^|\s+)(?:airport|railway|station|after|via)\b.*$/i, '').replace(/\s+or\s+.*$/, '').trim() : '';
+  return !c || /^(the|airport)$/i.test(c) ? startCity(x) : c;
+};
+const hotelCategory = e => { const t = [...(e.incl || []), e.hotels || ''].join(' '); const m = /(\d)-star(?: deluxe)?/i.exec(t); return m ? m[0].replace(/^./, c => c.toUpperCase()) + ' hotels' : /cabin/i.test(t) ? 'Outside cabin on the ship' : 'Named in your written quote'; };
+// Blog posts that mention this destination, linked from the package page (and the package from the post's own links).
+const posts = fs.existsSync(path.join(root, 'blog', 'posts.json')) ? JSON.parse(fs.readFileSync(path.join(root, 'blog', 'posts.json'), 'utf8')) : [];
+const guidesFor = (x, place) => { const words = [place, ...(x.t || [])].map(w => w.toLowerCase()).filter(w => w.length > 3 && !/escorted|coach|tour|board|cruise|ferries|houseboat/.test(w));
+  return posts.filter(p => words.some(w => (p.title + ' ' + (p.topic || '')).toLowerCase().includes(w))).slice(0, 3); };
+const nice = d => new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 const nights = d => d.match(/(\d+)N/)[1];
 
-const card = x => `<a class="pkg pkg-link" href="${slug(x)}"><div class="art" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.55)),${photo(x)}${x.g}"><span class="code">${x.c}</span><span>${x.d} · ${x.r === 'in' ? 'India' : 'International'}</span></div><div class="body"><h3>${x.n}</h3><div class="foot"><div class="price"><small>from, per person</small><b>${money(x)}</b></div><span class="more">View trip →</span></div></div></a>`;
+const card = x => `<article class="pkg"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${imgPath(x) ? `<img src="${imgPath(x)}" alt="" width="800" height="450" loading="lazy" decoding="async">` : ''}<span class="badge">${x.d} · ${x.r === 'in' ? 'India' : 'International'}</span></a><div class="body"><h3><a href="${slug(x)}">${esc(x.n)}</a></h3><p class="where">Starts in ${esc(startCity(x))}</p><ul class="hl">${x.t.slice(0, 4).map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a></div></div></div></article>`;
+// Summary of refund.html for package pages; the policy page stays the full text.
+const CANCEL = [['45 days or more', 'Advance retained, up to 10% of the package price'], ['30–44 days', '25%'], ['15–29 days', '50%'], ['7–14 days', '75%'], ['Less than 7 days or no-show', '100%']];
+const clip = (s, n) => s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n - 1)).replace(/[,;:]$/, '') + '.';
 
 for (const x of P) {
   const e = EXTRA[x.n];
   if (!e) throw new Error('Add EXTRA copy for ' + x.n);
   const file = slug(x), url = SITE + file, intl = x.r === 'intl';
-  const title = `${e.title.replace(/^./, c => c.toUpperCase())} · ${x.d} from ${money(x)}`;
+  const place = e.place || x.n, from = startCity(x), to = endCity(x);
+  const h1 = e.title.replace(/^./, c => c.toUpperCase());
+  // Browser title: name, duration, starting price and brand, shortened step by step to stay near 65 characters.
+  const base = `${x.n} ${x.d} Tour Package from ${money(x)}`;
+  const title = [`${base} | Hyderabad Holidays Co.`, `${x.n} ${x.d} Tour from ${money(x)} | Hyderabad Holidays Co.`, `${x.n} ${x.d} Tour from ${money(x)} | Hydholidays`, `${x.n} ${x.d} from ${money(x)} | Hydholidays`]
+    .find(t => t.length <= 66) || `${x.n} ${x.d} from ${money(x)}`;
   const intro = e.intro;
-  const desc = `${x.d} ${x.n} package from Hyderabad from ${money(x)} per person: ${x.i.slice(0, 3).join(', ').toLowerCase()} and more. Day-by-day itinerary, hotels in writing.`;
-  const place = e.place || x.n;
+  const desc = clip(`${x.d} ${x.n} from ${money(x)} ${basis(x)}. Starts in ${from}${to && to !== from ? `, ends in ${to}` : ''}. ${x.t.slice(0, 4).join(', ')}. Day-by-day itinerary and a written quote from our Hyderabad team.`, 158);
+  const travelNote = `Travel from Hyderabad to ${from}${to && to !== from ? ` and back from ${to}` : ' and back'}`;
   const faqs = [
-    [`How much does a ${x.n} trip from Hyderabad cost?`, e.slabs ? `The per-person price depends on group size: ${(e.cur || '₹') + e.slabs[0][1]} each for ${e.slabs[0][0]} travellers, down to ${money(x)} each for a group of ${e.slabs[e.slabs.length - 1][0]} or more. We send a written quote before you pay.` : `This ${x.d} package starts at ${money(x)} per person on twin sharing. The final price depends on your dates and hotel category; we send a written quote before you pay.`],
+    [`How much does a ${x.n} trip from Hyderabad cost?`, e.slabs ? `The per-person price depends on group size: ${(e.cur || '₹') + e.slabs[0][1]} each for ${e.slabs[0][0]} travellers, down to ${money(x)} each for a group of ${e.slabs[e.slabs.length - 1][0]} or more. Travel from Hyderabad to ${from} is not included. We send a written quote before you pay.` : `This ${x.d} package starts at ${money(x)} ${basis(x)}. Travel from Hyderabad to ${from} is not included. The final price depends on your dates and hotel category; we send a written quote before you pay.`],
+    [`Where does the ${x.n} tour start and end?`, `It starts in ${from}${to && to !== from ? ` and ends in ${to}` : ' and ends there too'}. You make your own way from Hyderabad to ${from}; we can time pickups to your arrival.`],
     [`What is the best time to visit ${place}?`, e.best],
     ['Can I change the itinerary?', 'Yes. You can add or drop nights, upgrade hotels, or travel as a private family or group departure. Tell us your dates and we rebuild the plan.'],
   ];
-  const related = P.filter(o => o !== x && o.r === x.r).slice(0, 3);
+  const related = P.filter(o => o !== x && o.r === x.r && (o.grp || o.n) !== (x.grp || x.n)).slice(0, 3);
+  const siblings = x.grp ? P.filter(o => o.grp === x.grp && o !== x) : [];
+  const guides = guidesFor(x, place);
 
   let h = head
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)} · Hyderabad Holidays Co.</title>`)
+    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/(<meta name="description" content=")[^"]*/, `$1${esc(desc)}`)
     .replace(/(<link rel="canonical" href=")[^"]*/, `$1${url}`)
     .replace(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`)
     .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(desc)}`)
     .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
-    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${SITE}${imgPath(x) || 'logo.png'}`)
-    .replace('<meta name="twitter:card" content="summary">', '<meta name="twitter:card" content="summary_large_image">');
+    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${SITE}${imgPath(x) || 'images/brand/og-default.jpg'}`);
   h = h.replace('</head>', [
     ld({ '@context': 'https://schema.org', '@type': 'TouristTrip', name: `${x.n} ${x.d} tour package from Hyderabad`, description: intro, url,
-      image: SITE + (imgPath(x) || 'logo.png'), touristType: ['Families', 'Couples', 'Groups'],
+      image: SITE + (imgPath(x) || 'images/brand/og-default.jpg'), touristType: ['Families', 'Couples', 'Groups'],
       itinerary: { '@type': 'ItemList', itemListElement: x.i.map((d, i) => ({ '@type': 'ListItem', position: i + 1, name: `Day ${i + 1}: ${d}` })) },
-      offers: { '@type': 'Offer', price: x.p.replace(/,/g, ''), priceCurrency: x.cur === '€' ? 'EUR' : 'INR', url, availability: 'https://schema.org/InStock' },
+      offers: { '@type': 'Offer', price: x.p.replace(/,/g, ''), priceCurrency: x.cur === '€' ? 'EUR' : 'INR', url, availability: 'https://schema.org/InStock', description: `Starting price ${basis(x)}` },
       provider: { '@type': 'TravelAgency', name: 'Hyderabad Holidays Co.', url: SITE, telephone: '+91-70750-40406' } }),
     ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }),
     ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Packages', SITE + 'packages.html'], [x.n, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }),
   ].join('\n') + '\n</head>');
 
-  const wa = 'https://wa.me/917075040406?text=' + encodeURIComponent(`Hello Hyderabad Holidays Co., I'm interested in the ${x.n} ${x.d} package (from ${money(x)} pp).`);
+  const wa = 'https://wa.me/917075040406?text=' + encodeURIComponent(`Hello Hyderabad Holidays Co., I'm interested in the ${x.n} ${x.d} package (from ${money(x)} ${basis(x)}).`);
   const main = `<main id="top">
-<div class="pagehead pk-head"><div class="wrap">
-  <div>
-    <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${x.n}</div>
-    <span class="eyebrow" style="display:block;margin-top:14px">${x.d} · ${intl ? 'International' : 'India'} · from Hyderabad</span>
-    <h1>${esc(e.title.replace(/^./, c => c.toUpperCase()))}</h1>
-    <p>${esc(intro)}</p>
-    <div class="pk-price"><div><small>from, per person</small><b>${money(x)}</b></div><ul class="pk-tags">${x.t.map(t => `<li>${t}</li>`).join('')}</ul></div>
-    <div class="ctas" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><button type="button" class="btn" data-enq="${x.n}">Get a free quote</button><a class="btn wa-go" href="${wa}" target="_blank" rel="noopener">WhatsApp us</a></div>
-  </div>
-  <div class="pk-img" style="background-image:${photo(x)}${x.g}" role="img" aria-label="${x.n}"></div>
+<div class="pk-hero" data-view-item="${esc(x.n)}|${file.replace('.html', '')}|${x.d}|${x.p}|${x.cur === '€' ? 'EUR' : 'INR'}">${imgPath(x) ? `<img class="pk-photo" src="${imgPath(x)}" alt="" width="800" height="450" fetchpriority="high" style="background-image:${x.g}">` : `<div class="pk-photo" style="background-image:${x.g}"></div>`}<div class="wrap">
+  <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${esc(x.n)}</div>
+  <p class="eyebrow" style="margin-top:14px">${x.d} · ${intl ? 'International' : 'India'} · Starts in ${esc(from)}</p>
+  <h1>${esc(h1)}</h1>
+  <p>${esc(intro)}</p>
 </div></div>
-<section style="padding-block:40px 0"><div class="wrap">
-  <div class="vfacts"><div class="vf"><small>Duration</small><b>${x.d.replace('N/', ' nights / ').replace('D', ' days')}</b></div><div class="vf"><small>Starting price</small><b>${money(x)} per person</b></div><div class="vf"><small>Best time</small><b>${esc(e.best.split(/[;.]/)[0])}</b></div></div>
-</div></section>
-<section><div class="wrap legal-wrap pk-body">
+<div class="wrap"><div class="facts">
+  <div><small>Duration</small><b>${x.d.replace('N/', ' nights / ').replace('D', ' days')}</b></div>
+  <div><small>Starts / ends</small><b>${esc(from)}${to && to !== from ? ` → ${esc(to)}` : ''}</b></div>
+  <div><small>Stay</small><b>${esc(hotelCategory(e))}</b></div>
+  <div><small>Best time</small><b>${esc(e.best.split(/[;.]/)[0])}</b></div>
+  <div><small>From</small><b>${money(x)} <span style="font-weight:400;font-size:13px;color:var(--muted)">${esc(basis(x))}</span></b></div>
+</div></div>
+<section><div class="wrap pk-body">
   <article class="prose" style="max-width:none">
+    <nav class="pk-nav" aria-label="On this page"><a href="#itinerary">Itinerary</a><a href="#price">Price</a><a href="#included">What's included</a><a href="#dates">Dates and season</a><a href="#cancellation">Cancellation</a><a href="#faq">FAQs</a></nav>
     <h2 id="itinerary" style="margin-top:0">Day-by-day itinerary</h2>
     ${e.indicative ? '<p style="color:var(--muted);margin:-4px 0 16px">An outline of the route. The exact day-by-day plan and hotel names are confirmed in your written quote.</p>' : ''}
-    <ol class="pk-days${e.days ? ' pk-days-img' : ''}">${x.i.map((d, i) => `<li>${e.days && e.days[i] && fs.existsSync(path.join(root, 'images', e.days[i] + '.jpg')) ? `<img src="images/${e.days[i]}.jpg" alt="${esc(d)}" width="800" height="450" loading="lazy">` : ''}<b>Day ${i + 1}</b><span>${esc(d)}</span></li>`).join('')}</ol>
-    ${e.slabs ? `<h2>Price by group size</h2><table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td>₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}${e.hotels ? `<h2>Hotels</h2><p>${esc(e.hotels)}</p>` : ''}<h2>What's included</h2>
+    <ol class="pk-days${e.days ? ' pk-days-img' : ''}">${x.i.map((d, i) => `<li>${e.days && e.days[i] && e.days[i] !== e.days[i - 1] && fs.existsSync(path.join(root, 'images', e.days[i] + '.jpg')) ? `<img src="images/${e.days[i]}.jpg" alt="${esc(d)}" width="800" height="450" loading="lazy" decoding="async">` : ''}<b>Day ${i + 1}</b><span>${esc(d)}</span></li>`).join('')}</ol>
+    <h2 id="price">Price and what it's based on</h2>
+    <p><b>${money(x)} ${esc(basis(x))}</b>, the starting price for the lowest hotel category and season. ${x.cur === '€' ? 'Euro prices are for the land tour only; the rupee amount is set at the exchange rate on your quote. ' : ''}Prices change with travel dates and hotel availability, and the final price is the one on your written quote.</p>
+    ${e.slabs ? `<table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td class="num">₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${siblings.length ? `<p>Other durations: ${siblings.map(o => `<a href="${slug(o)}">${esc(o.n)} · ${o.d} from ${money(o)}</a>`).join(' · ')}</p>` : ''}
+    ${e.hotels ? `<h3>Hotels</h3><p>${esc(e.hotels)}</p>` : ''}
+    <h2 id="included">What's included</h2>
     <div class="two">
       <div class="card"><h3 style="margin-top:0">Included</h3><ul class="check">${e.incl ? e.incl.map(i => `<li>${esc(i)}</li>`).join('') : `<li>${nights(x.d)} nights' hotel stay on twin sharing with daily breakfast</li><li>Airport transfers and sightseeing by private vehicle</li><li>Entry tickets listed in the itinerary</li>`}</ul></div>
-      <div class="card"><h3 style="margin-top:0">Not included</h3><ul>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${e.fullBoard ? 'Personal expenses' : `${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses`}</li><li>${e.fullBoard ? 'Optional activities and tips' : 'Optional activities, tips and porterage'}</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
+      <div class="card"><h3 style="margin-top:0">Not included</h3><ul class="cross"><li>${esc(travelNote)}</li>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${e.fullBoard ? 'Personal expenses' : `${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses`}</li><li>${e.fullBoard ? 'Optional activities and tips' : 'Optional activities, tips and porterage'}</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
     </div>
-    <h2>Good to know</h2>
-    <ul>${e.dates ? `<li><b>${e.slabs ? 'Validity' : 'Departures'}:</b> ${esc(e.dates)}</li>` : ''}${(e.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}<li><b>Best time to visit:</b> ${esc(e.best)}</li><li><b>Customise it:</b> add nights, upgrade hotels or make it a private trip for your family or group.</li></ul>
-    <h2>Frequently asked questions</h2>
+    <h2 id="dates">Dates and season</h2>
+    <ul>${e.dates ? `<li><b>${e.slabs ? 'Validity' : 'Departures'}:</b> ${esc(e.dates)}</li>` : '<li><b>Departures:</b> any date you choose, subject to hotel availability. We confirm prices for your dates in the quote.</li>'}${(e.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}<li><b>Best time to visit:</b> ${esc(e.best)}</li><li><b>Customise it:</b> add nights, upgrade hotels or make it a private trip for your family or group.</li></ul>
+    <h2 id="cancellation">Cancellation</h2>
+    <p>Charges are a share of the total package price, by how many days before departure we receive your written cancellation.${intl || e.fullBoard ? ' Tour operators and cruise lines can charge more; where they do, their charge applies and is shown on your quote.' : ' Where a hotel or supplier charges more, for example in peak season, their charge applies and is shown on your quote.'}</p>
+    <div class="tbl" tabindex="0" role="region" aria-label="Cancellation charges"><table class="cancel"><thead><tr><th>Cancelled before departure</th><th>Charge</th></tr></thead><tbody>${CANCEL.map(([d, c]) => `<tr><td>${d}</td><td>${c}</td></tr>`).join('')}</tbody></table></div>
+    <p>Full terms: <a href="refund.html">Cancellation &amp; Refund Policy</a>.</p>
+    <h2 id="faq">Frequently asked questions</h2>
     <div class="faq">${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
-    <p style="font-size:14px;color:var(--muted);margin-top:24px">${x.cur === '€' ? 'Euro prices are for the land tour only. ' : ''}Prices are per person${e.slabs ? ', for the group size shown,' : ' on twin sharing'} and change with travel dates and hotel availability. The final price is the one on your written quote. See <a href="pricing.html">Pricing</a> and <a href="refund.html">Cancellation &amp; Refund</a>.</p>
+    ${guides.length ? `<h2>Travel news for ${esc(place)}</h2><div class="guides">${guides.map(g => `<a href="${g.file}"><small>${nice(g.date)} · ${esc(g.category)}</small>${esc(g.title)}</a>`).join('')}</div>` : ''}
   </article>
-  <aside class="pk-side"><div class="card"><small>${x.n} · ${x.d}</small><b>${money(x)}</b><span>per person, from</span><button type="button" class="btn" data-enq="${x.n}">Get a free quote</button><a class="btn ghost" href="tel:+917075040406">Call +91 70750 40406</a><p>We reply within one working day.</p></div></aside>
+  <aside class="pk-side" aria-label="Price and enquiry"><div class="card"><small>${esc(x.n)} · ${x.d}</small><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><p>Starts in ${esc(from)}. ${esc(travelNote)} is not included.</p><button type="button" class="btn" data-enq="${esc(x.n)}">Enquire about this trip</button><a class="btn wa-go" href="${wa}" target="_blank" rel="noopener">WhatsApp us</a><a class="btn ghost" href="tel:+917075040406">Call +91 70750 40406</a><p>We reply within one working day.</p></div></aside>
 </div></section>
-<section style="padding-top:0"><div class="wrap">
-  <div class="head"><div><span class="eyebrow">You may also like</span><h2>More ${intl ? 'international' : 'India'} packages</h2></div><a class="btn ghost" href="packages.html">All packages</a></div>
+<section class="band-sand"><div class="wrap">
+  <div class="head"><div><p class="eyebrow">You may also like</p><h2>More ${intl ? 'international' : 'India'} packages</h2></div><a class="btn ghost" href="packages.html?r=${x.r}">All ${intl ? 'international' : 'India'} packages</a></div>
   <div class="pkgs">${related.map(card).join('')}</div>
 </div></section>
-`;
+</main>`;
+
   const page = h.replace('<a href="packages.html">Packages</a></li>', '<a href="packages.html" aria-current="page">Packages</a></li>') + main + foot;
   const text = page.replace(/<[^>]+>/g, ' ');
   if (OFF.test(text)) throw new Error(`${file} mentions a service we don't offer: ${text.match(new RegExp('.{0,60}' + OFF.source + '.{0,40}', 'i'))[0]}`);

@@ -195,7 +195,7 @@ function renderPost(a, date) {
       author: { '@type': 'Organization', name: 'Hyderabad Holidays Co.', url: SITE }, publisher: { '@type': 'Organization', name: 'Hyderabad Holidays Co.', logo: { '@type': 'ImageObject', url: SITE + 'logo.png' } } },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Blog', SITE + 'blog.html'], [a.title, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) },
   ];
-  const html = shell({ title: `${a.title} · Hyderabad Holidays Co.`, description: a.description, url, ld, inBlogDir: true }) + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / <a href="blog.html">Blog</a> / ${esc(a.category)}</div><h1>${esc(a.title)}</h1><p>${esc(a.summary)}</p><p class="meta" style="margin-top:14px">${nice(date)} · ${esc(a.category)}</p></div></div>
+  const html = shell({ title: a.title.length + 14 <= 70 ? `${a.title} | Hydholidays` : a.title, description: a.description, url, ld, inBlogDir: true }) + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / <a href="blog.html">Blog</a> / ${esc(a.category)}</div><h1>${esc(a.title)}</h1><p>${esc(a.summary)}</p><p class="meta" style="margin-top:14px">${nice(date)} · ${esc(a.category)}</p></div></div>
 <section><div class="wrap"><article class="prose">
     ${body}
     <h2>What to do</h2><ul class="check">${a.what_to_do.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
@@ -213,8 +213,8 @@ function renderIndex(all) {
   const list = posts.length
     ? `<div class="blog-list">${posts.map(p => `<a class="blog-item" href="${p.file}"><span class="meta">${nice(p.date)} · ${esc(p.category)}</span><h2>${esc(p.title)}</h2><p>${esc(p.description)}</p></a>`).join('')}</div>`
     : '<p class="notice">Our first update is on its way. Check back tomorrow.</p>';
-  const html = shell({ title: 'Travel News for Hyderabad Travellers · Blog · Hyderabad Holidays Co.', description: 'Travel advisories, destination news and holiday ideas for travellers from Hyderabad, checked against official sources.', url: SITE + 'blog.html' })
-    + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / Blog</div><h1>Travel news</h1><p>Travel advisories, destination news and holiday ideas, checked against official sources and explained for travellers from Hyderabad.</p></div></div>
+  const html = shell({ title: 'Travel News & Holiday Ideas | Hyderabad Holidays Co.', description: 'Travel advisories, destination news and holiday ideas for travellers from Hyderabad, checked against official sources.', url: SITE + 'blog.html' })
+    + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / Blog</div><h1>Travel news and holiday ideas for travellers from Hyderabad</h1><p>Travel advisories, destination news and holiday ideas, checked against official sources and explained for travellers from Hyderabad.</p></div></div>
 <section><div class="wrap">${list}<div style="max-width:900px">${followCard}</div></div></section>
 ` + FOOT;
   fs.writeFileSync(path.join(ROOT, 'blog.html'), html);

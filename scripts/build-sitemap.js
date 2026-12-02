@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const SITE = 'https://www.hydholidays.com/';
-const skip = /^(credits|disclaimer|privacy|terms|refund|shipping)\.html$/;
+const skip = /^(404|credits|disclaimer|privacy|terms|refund|shipping)\.html$/;
 const today = new Date().toISOString().slice(0, 10);
 
 const pages = fs.readdirSync(root).filter(f => f.endsWith('.html') && !skip.test(f))
