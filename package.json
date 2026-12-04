@@ -6,7 +6,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.9.0",
-    "nodemailer": "10.0.16"
+    "@anthropic-ai/sdk": "1.15.0",
+    "nodemailer": "10.6.2"
   }
 }
