@@ -25,10 +25,10 @@ const clean = s => String(s ?? '').replace(/\r/g, '').trim().slice(0, MAX_LEN);
 const oneLine = s => clean(s).replace(/[\n\t]+/g, ' ');
 // Attribution values: control, bidi and line-separator characters become spaces; cut at ATTR_MAX characters
 // without splitting an emoji, and lone surrogates are dropped (same rules as app.js).
-const attrVal = v => Array.from(String(v)
-  .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]/g, ' ')
+const attrVal = v => Array.from(Array.from(String(v))
+  .filter(c => !(c.length === 1 && c.charCodeAt(0) >= 0xD800 && c.charCodeAt(0) <= 0xDFFF)).join('')
+  .replace(/[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]/g, ' ')
   .replace(/\s+/g, ' ').trim())
-  .filter(c => !(c.length === 1 && c.charCodeAt(0) >= 0xD800 && c.charCodeAt(0) <= 0xDFFF))
   .slice(0, ATTR_MAX).join('').trim();
 
 const table = list => `<table cellpadding="8" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">${list
@@ -109,3 +109,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.buildMail = buildMail; // for tests/enquiry-api.check.js
+module.exports.attrVal = attrVal;

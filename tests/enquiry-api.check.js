@@ -78,6 +78,17 @@ test('only own, allow-listed string or finite number values are used', () => {
   assert.strictEqual(n.text.split('\n').filter(l => /^(utm_|gclid|wbraid)/.test(l)).join('|'), 'utm_content: 7');
 });
 
+test('the Arabic Letter Mark is removed and cleaning a value twice changes nothing', () => {
+  const { attrVal } = handler;
+  assert.strictEqual(attrVal('camp\u061Caign'), 'camp aign');
+  const m = buildMail({ ...base, attribution: { utm_source: 'g\u061Cx' } }, base.name);
+  assert.ok(!m.text.includes('\u061C') && !m.html.includes('\u061C'));
+  for (const v of ['a \uD800 b', ' x\u2028\u2028y ', 'z'.repeat(199) + ' \uDC00q', 'k'.repeat(199) + '\u{1F600}', '\u0000\u061C\uD83D']) {
+    assert.strictEqual(attrVal(attrVal(v)), attrVal(v), JSON.stringify(v));
+  }
+  assert.strictEqual(attrVal('a \uD800 b'), 'a b');
+});
+
 test('malformed attribution is ignored, not an error', async () => {
   for (const [i, attribution] of [['a', 'b'], 'gclid=1', 42, null].entries()) {
     const { res, mail } = await call({ ...base, attribution }, '10.0.1.' + i);
