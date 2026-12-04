@@ -23,6 +23,39 @@ const ATTR_MAX = 200;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clean = s => String(s ?? '').replace(/\r/g, '').trim().slice(0, MAX_LEN);
 const oneLine = s => clean(s).replace(/[\n\t]+/g, ' ');
+// Attribution values: control, bidi and line-separator characters become spaces; cut at ATTR_MAX characters
+// without splitting an emoji, and lone surrogates are dropped (same rules as app.js).
+const attrVal = v => Array.from(String(v)
+  .replace(/[\u0000-\u001F\u007F-\u009F\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]/g, ' ')
+  .replace(/\s+/g, ' ').trim())
+  .filter(c => !(c.length === 1 && c.charCodeAt(0) >= 0xD800 && c.charCodeAt(0) <= 0xDFFF))
+  .slice(0, ATTR_MAX).join('').trim();
+
+const table = list => `<table cellpadding="8" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">${list
+  .map(([k, v]) => `<tr><th align="left" style="background:#f2f4f3;border:1px solid #dfe4e3;vertical-align:top">${esc(k)}</th><td style="border:1px solid #dfe4e3;white-space:pre-wrap">${esc(v)}</td></tr>`)
+  .join('')}</table>`;
+const ATTR_HEADING = 'Attribution (sent by the visitor\'s browser, not verified)';
+
+// Subject, plain text and HTML of the enquiry email. body.lead_id must already be validated.
+function buildMail(body, name) {
+  const rows = Object.keys(FIELD_LABELS)
+    .filter(k => clean(body[k]) && clean(body[k]) !== '-')
+    .map(k => [FIELD_LABELS[k], clean(body[k])]);
+  const subject = (oneLine(body.subject || `Website enquiry: ${body.enquiry || body.service || name}`).slice(0, 140) + (body.lead_id ? ` [${body.lead_id}]` : ''));
+  const a = body.attribution;
+  const own = k => Object.prototype.hasOwnProperty.call(a, k);
+  const attrRows = a && typeof a === 'object' && !Array.isArray(a)
+    ? Object.keys(ATTR_LABELS)
+      .filter(k => own(k) && (typeof a[k] === 'string' || (typeof a[k] === 'number' && Number.isFinite(a[k]))))
+      .map(k => [ATTR_LABELS[k], attrVal(a[k])])
+      .filter(([, v]) => v)
+    : [];
+  const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n')
+    + (attrRows.length ? `\n\n${ATTR_HEADING}\n${attrRows.map(([k, v]) => `${k}: ${v}`).join('\n')}` : '');
+  const html = table(rows)
+    + (attrRows.length ? `<h3 style="font-family:Arial,sans-serif;font-size:15px;margin:18px 0 6px">${esc(ATTR_HEADING)}</h3>${table(attrRows)}` : '');
+  return { subject, text, html };
+}
 
 function transport() {
   if (env('MAIL_DRY_RUN') === '1') return nodemailer.createTransport({ jsonTransport: true });
@@ -59,26 +92,7 @@ module.exports = async (req, res) => {
 
   // Reference made by the page (app.js newLeadId), also in the customer's WhatsApp text; anything else is dropped.
   body.lead_id = /^HH-[A-Z0-9]{4}$/.test(String(body.lead_id || '')) ? body.lead_id : '';
-  const rows = Object.keys(FIELD_LABELS)
-    .filter(k => clean(body[k]) && clean(body[k]) !== '-')
-    .map(k => [FIELD_LABELS[k], clean(body[k])]);
-  const subject = (oneLine(body.subject || `Website enquiry: ${body.enquiry || body.service || name}`).slice(0, 140) + (body.lead_id ? ` [${body.lead_id}]` : ''));
-
-  const a = body.attribution;
-  const attrRows = a && typeof a === 'object' && !Array.isArray(a)
-    ? Object.keys(ATTR_LABELS)
-      .filter(k => typeof a[k] === 'string' || typeof a[k] === 'number')
-      .map(k => [ATTR_LABELS[k], oneLine(a[k]).slice(0, ATTR_MAX)])
-      .filter(([, v]) => v)
-    : [];
-
-  const table = list => `<table cellpadding="8" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">${list
-    .map(([k, v]) => `<tr><th align="left" style="background:#f2f4f3;border:1px solid #dfe4e3;vertical-align:top">${esc(k)}</th><td style="border:1px solid #dfe4e3;white-space:pre-wrap">${esc(v)}</td></tr>`)
-    .join('')}</table>`;
-  const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n')
-    + (attrRows.length ? `\n\nAttribution\n${attrRows.map(([k, v]) => `${k}: ${v}`).join('\n')}` : '');
-  const html = table(rows)
-    + (attrRows.length ? `<h3 style="font-family:Arial,sans-serif;font-size:15px;margin:18px 0 6px">Attribution</h3>${table(attrRows)}` : '');
+  const { subject, text, html } = buildMail(body, name);
 
   try {
     const info = await transport().sendMail({
@@ -94,3 +108,4 @@ module.exports = async (req, res) => {
     return res.status(502).json({ ok: false, error: 'Could not send email' });
   }
 };
+module.exports.buildMail = buildMail; // for tests/enquiry-api.check.js
