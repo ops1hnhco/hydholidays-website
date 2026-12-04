@@ -10,6 +10,10 @@ updates:
     groups:
       all:
         patterns: ['*']
+    # Held back: Playwright 1.65 (with its newer Firefox) fails the Firefox tests that pass on 1.63 (PR #3,
+    # December 2026). Remove this once the failure is understood and the tests are updated.
+    ignore:
+      - dependency-name: '@playwright/test'
     open-pull-requests-limit: 3
   - package-ecosystem: github-actions
     directory: '/'
