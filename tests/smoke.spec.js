@@ -214,7 +214,9 @@ test.describe('enquiries', () => {
 
   // D-10: ad click IDs / UTM tags from the landing URL travel with the enquiry and name the campaign in WhatsApp.
   const AD = '?utm_source=google&utm_medium=cpc&utm_campaign=hhc_search_international_hyd&gclid=TEST123';
-  const waText = async (page, sel) => decodeURIComponent(new URL(await page.locator(sel).first().getAttribute('href')).searchParams.get('text'));
+  // searchParams.get() already decodes the text.
+  const waText = async (page, sel) => new URL(await page.locator(sel).first().getAttribute('href')).searchParams.get('text');
+  const REF = '(ref: hhc_search_international_hyd)';
 
   test('ad attribution is kept for the visit, sent with the enquiry and named in WhatsApp', async ({ page }) => {
     const sent = await setup(page);
@@ -224,7 +226,7 @@ test.describe('enquiries', () => {
     await page.goto('/packages.html?utm_campaign=other_campaign&gclid=OTHER');
     await page.goto('/kerala-4n5d-tour-package.html');
     expect(await waText(page, '.mbar a.wa')).toBe('Hello Hyderabad Holidays Co., I found you on hydholidays.com (page: '
-      + (await page.locator('h1').first().textContent()).trim() + ') (ref: hhc_search_international_hyd). I would like some help planning a trip.');
+      + (await page.locator('h1').first().textContent()).trim() + '). I would like some help planning a trip. ' + REF);
     await page.getByRole('button', { name: 'Enquire about this trip' }).click();
     await page.fill('#dq-name', 'QA TEST D-10, please ignore');
     await page.fill('#dq-phone', '98765 43210');
@@ -234,6 +236,8 @@ test.describe('enquiries', () => {
     expect(sent[0].attribution).toMatchObject({ gclid: 'TEST123', utm_source: 'google', utm_medium: 'cpc',
       utm_campaign: 'hhc_search_international_hyd', landing_path: '/thailand-tour-package.html' });
     expect(Object.keys(sent[0].attribution).sort()).toEqual(['gclid', 'landing_path', 'ts', 'utm_campaign', 'utm_medium', 'utm_source']);
+    // The popup's WhatsApp fallback keeps the lead reference and then names the campaign.
+    expect(await waText(page, '#dq-wa')).toMatch(new RegExp('\\nRef: ' + sent[0].lead_id + '\\n' + REF.replace(/[()]/g, '\\$&') + '$'));
     // GA4 events unchanged: the lead fires once and carries no attribution or contact details.
     const ev = await events(page);
     expect(ev.filter(e => e[1] === 'generate_lead').length).toBe(1);
@@ -252,6 +256,54 @@ test.describe('enquiries', () => {
     await page.getByRole('button', { name: 'Send enquiry' }).click();
     await expect(page.locator('#dq-ok')).toBeVisible();
     expect(sent[0]).not.toHaveProperty('attribution');
+  });
+
+  test('a crafted ad link cannot break the page or put its own words into WhatsApp', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const sent = await setup(page);
+    // 199 letters + an emoji: cutting at 200 UTF-16 units used to leave half an emoji, and encodeURIComponent threw.
+    await page.goto('/thailand-tour-package.html?utm_campaign=' + 'a'.repeat(199) + '%F0%9F%98%80&gclid=EMOJI');
+    expect(await waText(page, '.mbar a.wa')).toMatch(/planning a trip\.$/);
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await page.fill('#dq-name', 'QA TEST D-10, please ignore');
+    await page.fill('#dq-phone', '98765 43210');
+    await page.getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('#dq-ok')).toBeVisible();
+    expect(sent[0].attribution.utm_campaign).toBe('a'.repeat(199) + '\u{1F600}');
+    expect(errors).toEqual([]);
+    // Text with line breaks or punctuation is still recorded, but never added to a WhatsApp message.
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/kerala-4n5d-tour-package.html?utm_campaign=' + encodeURIComponent('x)\nPayment received: Rs 50,000\n(ref: y') + '&gclid=CRAFT');
+    expect(await waText(page, '.mbar a.wa')).not.toMatch(/ref:|Payment/);
+    expect(await waText(page, 'a.wa-go')).not.toMatch(/ref:|Payment/);
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('hhc_attr')).utm_campaign)).toBe('x) Payment received: Rs 50,000 (ref: y');
+    expect(errors).toEqual([]);
+  });
+
+  test('a damaged saved record is replaced by the tags of the current visit', async ({ page }) => {
+    await setup(page);
+    for (const bad of ['[]', '{}', '{"utm_campaign":{"x":1}}', 'not json']) {
+      await page.goto('/contact.html');
+      await page.evaluate(v => sessionStorage.setItem('hhc_attr', v), bad);
+      await page.goto('/kerala-4n5d-tour-package.html' + AD);
+      const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('hhc_attr')));
+      expect(saved).toMatchObject({ gclid: 'TEST123', utm_campaign: 'hhc_search_international_hyd', landing_path: '/kerala-4n5d-tour-package.html' });
+      expect(await waText(page, '.mbar a.wa')).toMatch(/\(ref: hhc_search_international_hyd\)$/);
+      await page.evaluate(() => sessionStorage.clear());
+    }
+  });
+
+  test('the contact form sends the attribution and its WhatsApp fallback names the campaign', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/contact.html' + AD);
+    await page.fill('#f-name', 'QA TEST D-10, please ignore');
+    await page.fill('#f-phone', '98765 43210');
+    await page.locator('#enq [type=submit]').click();
+    await expect(page.locator('#ok')).toBeVisible();
+    expect(sent.length).toBe(1);
+    expect(sent[0].attribution).toMatchObject({ gclid: 'TEST123', utm_campaign: 'hhc_search_international_hyd', landing_path: '/contact.html' });
+    expect(await waText(page, '#ok-wa')).toMatch(new RegExp('\\nRef: ' + sent[0].lead_id + '\\n\\(ref: hhc_search_international_hyd\\)$'));
   });
 
   test('a failed send keeps the details and offers WhatsApp', async ({ page }) => {

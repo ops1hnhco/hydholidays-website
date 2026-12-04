@@ -228,20 +228,28 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   // Ad attribution (D-10): the first Google Ads click ID / UTM tags seen in this visit (sessionStorage "hhc_attr"),
   // sent with enquiries and named in WhatsApp messages so a lead can be tied to its campaign. Never overwritten in the session.
   const ATTR_KEYS=['gclid','gbraid','wbraid','utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
-  const attr=(()=>{let a=null;try{a=JSON.parse(sessionStorage.getItem('hhc_attr')||'null')}catch(_){}
-    if(a&&typeof a==='object')return a;
-    const sp=new URLSearchParams(location.search),f={};
-    ATTR_KEYS.forEach(k=>{const v=(sp.get(k)||'').trim();if(v)f[k]=v.slice(0,200)});
-    if(!Object.keys(f).length)return null;
-    a=Object.assign(f,{landing_path:location.pathname.slice(0,200),ts:new Date().toISOString()});
-    try{sessionStorage.setItem('hhc_attr',JSON.stringify(a))}catch(_){}
+  // One line of text, control/bidi/line-separator characters replaced, cut at 200 characters without splitting an emoji
+  // and with no lone surrogate left (encodeURIComponent throws on one, which would stop this script).
+  const attrVal=v=>typeof v!=='string'?'':Array.from(Array.from(v).filter(c=>!(c.length===1&&c.charCodeAt(0)>=0xD800&&c.charCodeAt(0)<=0xDFFF)).join('')
+    .replace(/[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim()).slice(0,200).join('').trim();
+  // Rebuild a record from the allow-list only; null unless it holds at least one ad key.
+  const attrRec=(src,extra)=>{const r={};ATTR_KEYS.forEach(k=>{const v=attrVal(src[k]);if(v)r[k]=v});
+    if(!Object.keys(r).length)return null;['landing_path','ts'].forEach(k=>{const v=attrVal((extra||src)[k]);if(v)r[k]=v});return r};
+  const attr=(()=>{if(typeof URLSearchParams!=='function'||!Array.from)return null; // very old browsers: no attribution, enquiries still work
+    let a=null;try{a=JSON.parse(sessionStorage.getItem('hhc_attr')||'null')}catch(_){}
+    if(a&&typeof a==='object'&&!Array.isArray(a)&&(a=attrRec(a)))return a;
+    try{sessionStorage.removeItem('hhc_attr')}catch(_){}
+    const sp=new URLSearchParams(location.search),f={};ATTR_KEYS.forEach(k=>f[k]=sp.get(k)||'');
+    a=attrRec(f,{landing_path:location.pathname,ts:new Date().toISOString()});
+    if(a)try{sessionStorage.setItem('hhc_attr',JSON.stringify(a))}catch(_){}
     return a})();
-  const waRef=attr&&attr.utm_campaign?' (ref: '+attr.utm_campaign+')':'';
+  // Only a plain campaign name goes into WhatsApp text, so a crafted link cannot add misleading words to it.
+  const waRef=attr&&/^[A-Za-z0-9_.-]{1,100}$/.test(attr.utm_campaign||'')?' (ref: '+attr.utm_campaign+')':'';
   const WA='https://wa.me/917075040406?text=';
   const h1=$('h1');
-  $$('.mbar a.wa, a.wa-link').forEach(a=>a.href=WA+encodeURIComponent('Hello Hyderabad Holidays Co., I found you on hydholidays.com'+(h1&&location.pathname.length>1&&!/index\.html$/.test(location.pathname)?' (page: '+h1.textContent.trim()+')':'')+waRef+'. I would like some help planning a trip.'));
+  $$('.mbar a.wa, a.wa-link').forEach(a=>a.href=WA+encodeURIComponent('Hello Hyderabad Holidays Co., I found you on hydholidays.com'+(h1&&location.pathname.length>1&&!/index\.html$/.test(location.pathname)?' (page: '+h1.textContent.trim()+')':'')+'. I would like some help planning a trip.'+waRef));
   // Package pages' "WhatsApp us" buttons carry a prefilled message written at build time; add the campaign to it.
-  if(waRef)$$('a.wa-go[href*="wa.me/"]').forEach(a=>{try{const u=new URL(a.href),t=u.searchParams.get('text');if(t){u.searchParams.set('text',t+waRef);a.href=u.toString()}}catch(_){}});
+  if(waRef)$$('a.wa-go[href*="wa.me/"]').forEach(a=>{try{const u=new URL(a.href),t=u.searchParams.get('text');if(t&&u.origin==='https://wa.me'&&u.pathname==='/917075040406'){u.searchParams.set('text',t+waRef);a.href=u.toString()}}catch(_){}});
   document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;
     if(a.href.indexOf('wa.me/')>-1)track('whatsapp_click',{link_url:'https://wa.me/917075040406',page_path:location.pathname});
     else if(a.href.indexOf('tel:')===0)track('phone_click',{page_path:location.pathname})});
