@@ -225,9 +225,23 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   document.addEventListener('focusout',()=>document.body.classList.remove('typing'));
 
   // ---- WhatsApp and phone ----
+  // Ad attribution (D-10): the first Google Ads click ID / UTM tags seen in this visit (sessionStorage "hhc_attr"),
+  // sent with enquiries and named in WhatsApp messages so a lead can be tied to its campaign. Never overwritten in the session.
+  const ATTR_KEYS=['gclid','gbraid','wbraid','utm_source','utm_medium','utm_campaign','utm_content','utm_term'];
+  const attr=(()=>{let a=null;try{a=JSON.parse(sessionStorage.getItem('hhc_attr')||'null')}catch(_){}
+    if(a&&typeof a==='object')return a;
+    const sp=new URLSearchParams(location.search),f={};
+    ATTR_KEYS.forEach(k=>{const v=(sp.get(k)||'').trim();if(v)f[k]=v.slice(0,200)});
+    if(!Object.keys(f).length)return null;
+    a=Object.assign(f,{landing_path:location.pathname.slice(0,200),ts:new Date().toISOString()});
+    try{sessionStorage.setItem('hhc_attr',JSON.stringify(a))}catch(_){}
+    return a})();
+  const waRef=attr&&attr.utm_campaign?' (ref: '+attr.utm_campaign+')':'';
   const WA='https://wa.me/917075040406?text=';
   const h1=$('h1');
-  $$('.mbar a.wa, a.wa-link').forEach(a=>a.href=WA+encodeURIComponent('Hello Hyderabad Holidays Co., I found you on hydholidays.com'+(h1&&location.pathname.length>1&&!/index\.html$/.test(location.pathname)?' (page: '+h1.textContent.trim()+')':'')+'. I would like some help planning a trip.'));
+  $$('.mbar a.wa, a.wa-link').forEach(a=>a.href=WA+encodeURIComponent('Hello Hyderabad Holidays Co., I found you on hydholidays.com'+(h1&&location.pathname.length>1&&!/index\.html$/.test(location.pathname)?' (page: '+h1.textContent.trim()+')':'')+waRef+'. I would like some help planning a trip.'));
+  // Package pages' "WhatsApp us" buttons carry a prefilled message written at build time; add the campaign to it.
+  if(waRef)$$('a.wa-go[href*="wa.me/"]').forEach(a=>{try{const u=new URL(a.href),t=u.searchParams.get('text');if(t){u.searchParams.set('text',t+waRef);a.href=u.toString()}}catch(_){}});
   document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;
     if(a.href.indexOf('wa.me/')>-1)track('whatsapp_click',{link_url:'https://wa.me/917075040406',page_path:location.pathname});
     else if(a.href.indexOf('tel:')===0)track('phone_click',{page_path:location.pathname})});
@@ -241,7 +255,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   // ---- Enquiries: emailed by the /api/enquiry function on Vercel (Zoho Mail SMTP) ----
   // Absolute URL so the form also works on hydholidays.com, which is hosted on AWS.
   const MAIL_API='https://hydholidays-website.vercel.app/api/enquiry';
-  const sendMail=data=>fetch(MAIL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  const sendMail=data=>fetch(MAIL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(attr?Object.assign({},data,{attribution:attr}):data)})
     .then(r=>r.json().then(j=>r.ok&&j.ok===true)).catch(()=>false)
     .then(ok=>{if(ok)track('generate_lead',{form_name:data.form,enquiry_type:data.kind,lead_id:data.lead_id,page_path:location.pathname});else track('enquiry_fail',{form_name:data.form,page_path:location.pathname});return ok});
   // Lead reference (e.g. HH-7F3K): in the email, the WhatsApp text and GA4, so a booking can be traced to its source.
@@ -319,7 +333,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       track('enquiry_error',{form_name:'enquiry_popup',field:bad.join(','),page_path:location.pathname});return}
     const phone=(cc==='other'?'':cc+' ')+num, trip=!q('dq-month').closest('label').hidden, dest=q('dq-dest').value.trim();
     const title=q('dq-title').textContent;
-    const txt=['Hello Hyderabad Holidays Co., I would like a quote.',cur?`Package: ${cur.n} ${cur.d} (from ${money(cur)} ${basis(cur)})`:`Enquiry: ${title}`,dest?`Destination: ${dest}`:'',`Name: ${name}`,`Phone: ${phone}`,...(trip?[`Travel month: ${monthIn.value||'-'}`,`Travellers: ${q('dq-pax').value}`]:[]),q('dq-msg').value.trim()?`Details:\n${q('dq-msg').value.trim()}`:'',`Ref: ${leadId}`].filter(Boolean).join('\n');
+    const txt=['Hello Hyderabad Holidays Co., I would like a quote.',cur?`Package: ${cur.n} ${cur.d} (from ${money(cur)} ${basis(cur)})`:`Enquiry: ${title}`,dest?`Destination: ${dest}`:'',`Name: ${name}`,`Phone: ${phone}`,...(trip?[`Travel month: ${monthIn.value||'-'}`,`Travellers: ${q('dq-pax').value}`]:[]),q('dq-msg').value.trim()?`Details:\n${q('dq-msg').value.trim()}`:'',`Ref: ${leadId}`,waRef.trim()].filter(Boolean).join('\n');
     q('dq-wa').href=WA+encodeURIComponent(txt);
     const data={subject:'Website enquiry: '+title+(dest?' – '+dest:''),name,phone,email:em,enquiry:title,summary:q('dq-sub').textContent,...(dest?{destination:dest}:{}),
       ...(trip?{travel_month:monthIn.value,travellers:q('dq-pax').value}:{}),details:q('dq-msg').value.trim()||'-',page:location.pathname.split('/').pop()||'index.html',company:q('dq-company').value,form:'enquiry_popup',kind:mode,lead_id:leadId};
@@ -377,7 +391,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       track('enquiry_error',{form_name:'contact_page',field:bad.map(x=>x.slice(2)).join(','),page_path:location.pathname});return}
     const phone=(v('f-cc')&&v('f-cc')!=='other'?v('f-cc')+' ':'')+v('f-phone');
     const lead=newLeadId();
-    const txt=['Hello Hyderabad Holidays Co., I have an enquiry.',`Name: ${v('f-name')}`,`Phone: ${phone}`,`Service: ${v('f-svc')}`,v('f-dest')?`Destination: ${v('f-dest')}`:'',v('f-msg')?`Details: ${v('f-msg')}`:'',`Ref: ${lead}`].filter(Boolean).join('\n');
+    const txt=['Hello Hyderabad Holidays Co., I have an enquiry.',`Name: ${v('f-name')}`,`Phone: ${phone}`,`Service: ${v('f-svc')}`,v('f-dest')?`Destination: ${v('f-dest')}`:'',v('f-msg')?`Details: ${v('f-msg')}`:'',`Ref: ${lead}`,waRef.trim()].filter(Boolean).join('\n');
     const a=$('#ok-wa');if(a)a.href=WA+encodeURIComponent(txt);
     const btn=f.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Sending…';
     sendMail({subject:'Website enquiry: '+v('f-svc')+(v('f-dest')?' – '+v('f-dest'):''),name:v('f-name'),phone,email:v('f-email'),service:v('f-svc'),destination:v('f-dest')||'-',details:v('f-msg')||'-',page:'contact.html',company:v('f-company'),form:'contact_page',kind:'contact',lead_id:lead})
