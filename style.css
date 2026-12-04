@@ -382,6 +382,17 @@ details.itin summary{cursor:pointer;font-weight:600;padding:10px 0}
 .guides a:hover{border-color:var(--accent)}
 .guides small{display:block;color:var(--muted);font-size:var(--fs-xs)}
 @media (max-width:900px){.pk-body{grid-template-columns:1fr}.pk-side{position:static}}
+/* destination hubs and theme pages (scripts/hubs.js) */
+@media (min-width:981px){.facts.f4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tbl .cmp{min-width:720px}
+.cmp tbody th{text-transform:none;letter-spacing:0;font-size:15px;font-weight:600;color:var(--ink)}
+.cmp small{display:block;font-size:var(--fs-xs);font-weight:400;color:var(--muted);margin-top:2px;white-space:normal}
+.cmp .num b{display:block}
+.prose .note{font-size:var(--fs-small);color:var(--muted)}
+.hub-links{list-style:none;padding:0!important;margin:var(--s4) 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--s3)}
+.hub-links li{margin:0}
+.hub-links a{display:block;height:100%;padding:var(--s3) var(--s4);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);text-decoration:none;font-weight:600}
+.hub-links a:hover{border-color:var(--accent)}
 
 /* blog */
 .blog-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:var(--s4)}
@@ -416,7 +427,7 @@ details.itin summary{cursor:pointer;font-weight:600;padding:10px 0}
 
 /* footer */
 footer{background:var(--band);color:var(--band-fg);font-size:15px}
-footer .wrap{display:grid;grid-template-columns:1.5fr repeat(4,minmax(0,1fr));gap:var(--s6);padding-block:var(--s7) var(--s5);padding-right:max(96px,4vw)}
+footer .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s6);padding-block:var(--s7) var(--s5);padding-right:max(96px,4vw)}
 footer .ft-title{font-size:var(--fs-xs);letter-spacing:.08em;text-transform:uppercase;font-weight:700;margin:0 0 12px;color:#cfc9bd}
 footer ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 footer a{text-decoration:none;color:var(--band-fg)}
@@ -426,6 +437,9 @@ footer .brand .seal{width:64px;height:64px}
 footer .brand-name{color:var(--band-fg);font-size:21px}
 footer .brand-name small{color:#cfc9bd}
 footer .about-line{color:#d8d3c8;max-width:34ch;margin-top:var(--s4)}
+/* brand on its own row above the five link columns (Packages, Destinations, Plan, Company, Visit) */
+footer .ft-brand{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s6)}
+footer .ft-brand .about-line{margin-top:0}
 footer .legal{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.14);padding-top:var(--s4);color:#cfc9bd;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:var(--fs-small)}
 @media (max-width:980px){footer .wrap{grid-template-columns:1fr 1fr}footer .ft-brand{grid-column:1/-1}}
 @media (max-width:420px){footer .wrap{grid-template-columns:1fr}}
