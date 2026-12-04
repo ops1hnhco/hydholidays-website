@@ -10,6 +10,8 @@ const SITE = 'https://www.hydholidays.com/';
 
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const P = Function('return ' + app.match(/const P=(\[[\s\S]*?\]);/)[1])();
+// Destination hubs and theme pages (scripts/hubs.js); package pages link up to their hub.
+const hubs = require('./hubs');
 // Same optional fields as app.js: s = page name, img = photo in images/ (false = no photo, gradient only).
 const slug = x => (x.s || x.n.toLowerCase()) + '-tour-package.html';
 const imgPath = x => x.img === false ? null : `images/${x.img || x.n.toLowerCase()}.jpg`;
@@ -373,6 +375,7 @@ for (const x of P) {
   const related = P.filter(o => o !== x && o.r === x.r && (o.grp || o.n) !== (x.grp || x.n)).slice(0, 3);
   const siblings = x.grp ? P.filter(o => o.grp === x.grp && o !== x) : [];
   const guides = guidesFor(x, place);
+  const hub = hubs.hubFor(x);
 
   let h = head
     .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
@@ -392,13 +395,13 @@ for (const x of P) {
       // @id ties this to the agency described on the homepage and contact page
       provider: { '@type': 'TravelAgency', '@id': SITE + '#agency', name: 'Hyderabad Holidays Co.', url: SITE, telephone: '+91-70750-40406' } }),
     ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }),
-    ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Packages', SITE + 'packages.html'], [x.n, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }),
+    ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Packages', SITE + 'packages.html'], ...(hub ? [[hub.name, SITE + hub.file]] : []), [x.n, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }),
   ].join('\n') + '\n</head>');
 
   const wa = 'https://wa.me/917075040406?text=' + encodeURIComponent(`Hello Hyderabad Holidays Co., I'm interested in the ${x.n} ${x.d} package (from ${money(x)} ${basis(x)}).`);
   const main = `<main id="top">
 <div class="pk-hero" data-view-item="${esc(x.n)}|${file.replace('.html', '')}|${x.d}|${x.p}|${x.cur === '€' ? 'EUR' : 'INR'}">${imgPath(x) ? `<img class="pk-photo" src="${imgPath(x)}" alt="" width="800" height="450" fetchpriority="high" style="background-image:${x.g}">` : `<div class="pk-photo" style="background-image:${x.g}"></div>`}<div class="wrap">
-  <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${esc(x.n)}</div>
+  <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${hub ? `<a href="${hub.file}">${esc(hub.name)}</a> / ` : ''}${esc(x.n)}</div>
   <h1 style="margin-top:12px">${esc(h1)}</h1>
   <p>${esc(intro)}</p>
 </div></div>
@@ -419,6 +422,7 @@ for (const x of P) {
     <p><b>${money(x)} ${esc(basis(x))}</b>, the starting price for the lowest hotel category and season. ${x.cur === '€' ? 'Euro prices are for the land tour only; the rupee amount is set at the exchange rate on your quote. ' : ''}Prices change with travel dates and hotel availability, and the final price is the one on your written quote.</p>
     ${e.slabs ? `<table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td class="num">₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}
     ${siblings.length ? `<p>Other durations: ${siblings.map(o => `<a href="${slug(o)}">${esc(o.n)} · ${o.d} from ${money(o)}</a>`).join(' · ')}</p>` : ''}
+    ${hub ? `<p><a href="${hub.file}">Compare all ${esc(hub.name)} packages from Hyderabad</a></p>` : ''}
     ${e.hotels ? `<h3>Hotels</h3><p>${esc(e.hotels)}</p>` : ''}
     <h2 id="included">What's included</h2>
     <div class="two">
@@ -486,5 +490,11 @@ console.log(`Built ${P.length} package pages.`);
   const feat = want.length ? live.filter(x => want.includes(x.grp || x.n)).sort((a, b) => want.indexOf(a.grp || a.n) - want.indexOf(b.grp || b.n)) : live;
   put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-featured="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, html(C.groups(feat).slice(0, +tag[1] || 6)));
   console.log(`Pre-rendered ${all.length} package cards in packages.html and ${Math.min(+tag[1] || 6, C.groups(feat).length)} in index.html.`);
+
+  // Hub and theme pages list live packages only; theme pages use app.js's traveller types (TYPES).
+  const types = /const TYPES=(\{[\s\S]*?\n\s*\});/.exec(app);
+  if (!types) throw new Error("app.js changed: can't find TYPES for the theme pages");
+  hubs.build({ P: live, EXTRA, TYPES: Function('return ' + types[1])(), head, foot, esc, ld, money, basis, slug, imgPath,
+    startCity, endCity, hotelCategory, SITE, OFF, write: (file, html) => fs.writeFileSync(path.join(root, file), html) });
 }
 require('./build-sitemap');
