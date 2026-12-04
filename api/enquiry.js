@@ -13,6 +13,13 @@ const FIELD_LABELS = {
   travellers: 'Travellers', details: 'Details', page: 'Sent from page',
 };
 
+// Ad attribution sent by app.js (D-10): only these keys are accepted, each at most 200 characters.
+const ATTR_LABELS = {
+  utm_source: 'utm_source', utm_medium: 'utm_medium', utm_campaign: 'utm_campaign', utm_content: 'utm_content',
+  utm_term: 'utm_term', gclid: 'gclid', gbraid: 'gbraid', wbraid: 'wbraid', landing_path: 'Landing page', ts: 'First seen',
+};
+const ATTR_MAX = 200;
+
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clean = s => String(s ?? '').replace(/\r/g, '').trim().slice(0, MAX_LEN);
 const oneLine = s => clean(s).replace(/[\n\t]+/g, ' ');
@@ -69,10 +76,21 @@ module.exports = async (req, res) => {
     .map(k => [FIELD_LABELS[k], clean(body[k])]);
   const subject = oneLine(body.subject || `Website enquiry: ${body.enquiry || body.service || name}`).slice(0, 150);
 
-  const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n');
-  const html = `<table cellpadding="8" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">${rows
+  const a = body.attribution;
+  const attrRows = a && typeof a === 'object' && !Array.isArray(a)
+    ? Object.keys(ATTR_LABELS)
+      .filter(k => typeof a[k] === 'string' || typeof a[k] === 'number')
+      .map(k => [ATTR_LABELS[k], oneLine(a[k]).slice(0, ATTR_MAX)])
+      .filter(([, v]) => v)
+    : [];
+
+  const table = list => `<table cellpadding="8" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">${list
     .map(([k, v]) => `<tr><th align="left" style="background:#f2f4f3;border:1px solid #dfe4e3;vertical-align:top">${esc(k)}</th><td style="border:1px solid #dfe4e3;white-space:pre-wrap">${esc(v)}</td></tr>`)
     .join('')}</table>`;
+  const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n')
+    + (attrRows.length ? `\n\nAttribution\n${attrRows.map(([k, v]) => `${k}: ${v}`).join('\n')}` : '');
+  const html = table(rows)
+    + (attrRows.length ? `<h3 style="font-family:Arial,sans-serif;font-size:15px;margin:18px 0 6px">Attribution</h3>${table(attrRows)}` : '');
 
   try {
     const info = await transport().sendMail({

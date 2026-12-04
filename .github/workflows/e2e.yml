@@ -18,6 +18,20 @@ permissions:
   contents: read
 
 jobs:
+  # api/enquiry.js with MAIL_DRY_RUN=1: nothing is emailed.
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: node --test tests/enquiry-api.check.js
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
