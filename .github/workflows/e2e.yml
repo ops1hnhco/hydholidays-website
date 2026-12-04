@@ -1,12 +1,13 @@
 # Playwright smoke tests in Chromium, Firefox and WebKit (desktop, plus Android and iPhone emulation)
-# for every push to a branch other than main and every pull request. Enquiries are mocked unless the
-# STAGING_ENQUIRY_URL repository variable points at a staging copy of api/enquiry.
+# for every push (main included: a push to main is a deploy, so a failure here means the live site needs a look)
+# and every pull request. Enquiries are mocked unless the STAGING_ENQUIRY_URL repository variable points at a
+# staging copy of api/enquiry. tests/site.spec.js also checks every page once in Chromium: JavaScript errors,
+# the CSP, accessibility (axe), the 320px layout, metadata and broken links (audit T5.1).
 # Traces, screenshots and videos of failures are uploaded with the HTML report.
 name: Site tests
 
 on:
   push:
-    branches-ignore: [main]
   pull_request:
   workflow_dispatch:
     inputs:

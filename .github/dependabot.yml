@@ -1,0 +1,20 @@
+# Dependency updates (audit T5.6): one grouped pull request a month per folder, tested by the Site tests workflow
+# before anyone merges it. Root: the Vercel functions (api/). tests/: Playwright and axe-core. Also the GitHub Actions
+# used by the workflows. The marketing/ scripts' dependencies are included too.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ['/', '/tests', '/marketing']
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns: ['*']
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

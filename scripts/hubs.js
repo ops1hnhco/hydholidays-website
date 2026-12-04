@@ -253,7 +253,7 @@ const PAGES = [
     ],
     sections: [
       { h: 'Fixed-date departures in rupees', p: [
-        '{link:Europe Highlights}, {link:Central Europe}, {link:Europe Grand Tour} and {link:Paris Swiss Italy} run on set dates this winter, each with two departures. They include hotel stays, travel between the cities on the route and on-ground support. The day-by-day plan and hotel names are confirmed in your written quote. December brings Christmas markets and winter scenery; January is quieter and often cheaper.',
+        '{link:Europe Highlights}, {link:Central Europe}, {link:Europe Grand Tour} and {link:Paris Swiss Italy} run on set dates this winter; each tour\'s page lists its open departures. They include hotel stays, travel between the cities on the route and on-ground support. The day-by-day plan and hotel names are confirmed in your written quote. December brings Christmas markets and winter scenery; January is quieter and often cheaper.',
       ] },
       { h: 'Escorted coach tours in euros', p: [
         'The Europamundo tours include hotels, coach travel between cities with a tour escort, an arrival transfer and guided city sightseeing as in the itinerary. Each starts on a fixed weekday from its first city; for example, the tours from Rome leave on Sundays and those from Prague on Mondays. Prices are in euros for the land tour only; the rupee amount is set at the exchange rate on your quote.',
