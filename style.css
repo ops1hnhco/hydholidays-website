@@ -91,8 +91,8 @@ header .cta{flex:none;min-height:42px;padding:9px 18px}
   header .wrap{gap:var(--s3);min-height:60px}
   .brand .seal{width:42px;height:42px}
   .brand-name{font-size:18px}
-  .menu-btn{display:inline-flex;align-items:center;margin-left:auto}
-  .hdr-call{flex:none;display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid var(--line);color:var(--accent);text-decoration:none}
+  .menu-btn{display:inline-flex;align-items:center;margin-left:auto;min-height:44px}
+  .hdr-call{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);color:var(--accent);text-decoration:none}
   header .cta{display:none}
   header nav{position:absolute;left:0;right:0;top:100%;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--shadow);margin:0;display:none}
   header nav.open{display:block}
@@ -103,7 +103,10 @@ header .cta{flex:none;min-height:42px;padding:9px 18px}
   header nav .nav-cta a{background:var(--accent);color:var(--on-accent);text-align:center;border-radius:999px;border:0;font-weight:600}
 }
 @media (min-width:1101px){header nav .nav-cta{display:none}}
-@media (max-width:420px){.brand-name small{display:none}.brand-name{font-size:17px}}
+@media (max-width:420px){.brand-name small{display:none}.brand-name{font-size:17px}
+  /* below ~390px brand + call + Menu did not fit and phones zoomed out; Call is in the bottom bar here */
+  .hdr-call{display:none}.menu-btn{padding:8px 14px}
+  .brand{flex:0 1 auto;min-width:0}.brand-name{overflow:hidden;text-overflow:ellipsis}}
 @media (max-width:350px){.brand-name{font-size:15px}.brand{gap:8px}}
 
 /* sections */
@@ -249,6 +252,9 @@ form .ok{grid-column:1/-1;color:var(--accent);font-weight:600}
 .info div{display:flex;flex-direction:column;gap:2px}
 .info small,.office small{font-size:var(--fs-xs);font-weight:700;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
 .info .v{font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.info .v br{display:none}
+.info .v .directions{flex-basis:100%;font-size:15px;font-weight:600;color:var(--accent)}
+.contact-ctas{display:flex;gap:10px;flex-wrap:wrap;margin-top:var(--s5)}
 .copy{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;min-height:32px;padding:4px 10px;font:600 12px var(--body);cursor:pointer}
 .contact{background:var(--accent-soft)}
 .contact .wrap{display:grid;grid-template-columns:1fr 1fr;gap:var(--s6)}
@@ -324,6 +330,13 @@ details.itin summary{cursor:pointer;font-weight:600;padding:10px 0}
 .listbar select{width:auto;min-width:200px}
 .count{font-weight:600}
 .empty{padding:var(--s6);text-align:left}
+.pkg-index{margin-top:var(--s6);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:var(--s4) var(--s5)}
+.pkg-index summary{cursor:pointer;font-weight:600;min-height:28px}
+.pkg-index h3{font-size:var(--fs-h3);margin:var(--s4) 0 var(--s2)}
+.pkg-index ul{columns:2 260px;column-gap:var(--s6);list-style:none;margin:0;padding:0}
+.pkg-index li{break-inside:avoid;padding:6px 0;border-bottom:1px solid var(--line)}
+.pkg-index a{color:var(--accent);font-weight:500}
+.pkg-index small{color:var(--muted);white-space:nowrap}
 .filters-toggle{display:none}
 @media (max-width:900px){.listing{grid-template-columns:1fr}.filters{position:static;display:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--s4)}.filters.open{display:grid}.filters-toggle{display:inline-flex}}
 .sres{margin:0 0 var(--s6)}
@@ -417,7 +430,8 @@ footer .legal{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.14);paddin
 @media (max-width:980px){footer .wrap{grid-template-columns:1fr 1fr}footer .ft-brand{grid-column:1/-1}}
 @media (max-width:420px){footer .wrap{grid-template-columns:1fr}}
 
-/* Floating contact buttons, bottom right on every screen: Call, WhatsApp, then Back to top directly below WhatsApp */
+/* Contact buttons. Larger screens: round buttons bottom right (Call, WhatsApp, then Back to top below WhatsApp).
+   Phones: a bottom bar, see the max-width:700px rules below. */
 .mbar{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;flex-direction:column;align-items:center;gap:10px;transition:opacity .2s}
 .mbar a,.mbar button{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;text-decoration:none;border:2px solid #fff;box-shadow:0 10px 26px -12px rgba(0,0,0,.55);cursor:pointer;padding:0}
 .mbar a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -428,7 +442,27 @@ footer .legal{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.14);paddin
 .mbar a:focus-visible,.mbar button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 body.typing .mbar,.mbar.dodge{opacity:0;visibility:hidden;pointer-events:none}
 .mbar{transition:opacity .2s,visibility .2s}
-@media (max-width:700px){.mbar{gap:8px;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px))}.mbar a,.mbar button{width:48px;height:48px}}
+.mbar .quote,.mbar .mprice{display:none}
+/* Phones: a bar along the bottom with Call · WhatsApp · Get a quote (package pages: price · Call · WhatsApp · quote).
+   Back to top floats just above it. The body is padded by --bar-h so the bar never hides the end of the page. */
+@media (max-width:700px){
+  :root{--bar-h:calc(64px + env(safe-area-inset-bottom,0px))}
+  html{scroll-padding-bottom:var(--bar-h)}
+  .mbar{left:0;right:0;bottom:0;flex-direction:row;align-items:center;gap:8px;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -10px 24px -18px rgba(0,0,0,.45);
+    padding:8px max(12px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+  .mbar a,.mbar button{width:auto;height:48px;flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;border:0;box-shadow:none;font:600 15px/1 var(--body);padding:0 10px;white-space:nowrap}
+  .mbar a span{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+  .mbar a svg{width:20px;height:20px;flex:none}
+  .mbar .call{background:var(--surface);color:var(--accent);border:1.5px solid var(--accent)}
+  .mbar .quote{display:inline-flex;flex-grow:1.4;background:var(--accent);color:var(--on-accent)}
+  .mbar .totop{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(100% + 12px);flex:none;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);box-shadow:0 10px 26px -12px rgba(0,0,0,.45);padding:0}
+  /* package pages: starting price first; Call and WhatsApp become icon buttons to make room */
+  .mbar .mprice{display:flex;flex-direction:column;justify-content:center;flex:none;min-width:0;line-height:1.15;font:700 16px/1.15 var(--body);color:var(--ink)}
+  .mbar .mprice small{font:500 11.5px/1.2 var(--body);color:var(--muted)}
+  .mbar.pk .call,.mbar.pk .wa{flex:none;width:48px;padding:0}
+  .mbar.pk .call span,.mbar.pk .wa span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+@media (max-width:340px){.mbar a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.mbar .call,.mbar .wa{flex:none;width:48px;padding:0}}
 @media (prefers-reduced-motion:reduce){.mbar .totop,.mbar .totop.show{transition:none}}
 
 /* Reading progress bar above the header */

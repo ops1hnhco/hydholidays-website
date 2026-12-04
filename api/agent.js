@@ -7,14 +7,16 @@ const fs = require('fs');
 const path = require('path');
 const Anthropic = require('@anthropic-ai/sdk');
 const nodemailer = require('nodemailer');
+const { cors, clientIp, overLimit } = require('./_guard');
 
 const env = (k, d) => (process.env[k] ?? d);
 const ROOT = path.join(__dirname, '..');
 const MODEL = env('AGENT_MODEL', 'claude-haiku-5-5');
 const MAX_TURNS = 20;      // visitor messages per conversation
 const MAX_MSG = 1500;      // characters per message
-const PER_HOUR = 40;       // requests per IP per hour (best effort, per warm instance)
-const hits = new Map();
+const PER_HOUR = 40;       // requests per IP per hour
+// Spend cap: visitor messages answered per day across the whole site (each one is a paid API call).
+const PER_DAY = Number(env('AGENT_DAILY_LIMIT', '1000'));
 
 const client = env('ANTHROPIC_API_KEY') ? new Anthropic({ apiKey: env('ANTHROPIC_API_KEY') }) : null;
 
@@ -151,11 +153,6 @@ async function sendEnquiry(input, transcript, page) {
 }
 
 // ---------- request handling ----------
-function allowedOrigin(origin) {
-  const list = env('ALLOWED_ORIGINS', '').split(',').map(s => s.trim()).filter(Boolean);
-  return !origin || list.length === 0 || list.includes(origin);
-}
-
 /** Visitor-supplied history: alternating user/assistant text, ending with the visitor. */
 function readMessages(body) {
   const raw = Array.isArray(body.messages) ? body.messages : [];
@@ -179,27 +176,17 @@ const SENT_NOTE = '\n\n[Note for the assistant, not shown to the visitor: send_e
   'reply. Do not call it again unless the visitor gives new or changed details and asks you to update our team.]';
 
 module.exports = async (req, res) => {
-  const origin = req.headers.origin || '';
-  if (origin && allowedOrigin(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  }
-  if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
-  if (!allowedOrigin(origin)) return res.status(403).json({ ok: false, error: 'Origin not allowed' });
+  if (cors(req, res)) return; // preflight, wrong method or a request not from our pages
   if (!client) return res.status(503).json({ ok: false, error: 'The assistant is not set up yet' });
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   body = body || {};
 
-  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
-  const now = Date.now();
-  const recent = (hits.get(ip) || []).filter(t => now - t < 3600e3);
-  if (recent.length >= PER_HOUR) return res.status(429).json({ ok: false, error: 'Too many messages, please try again later' });
-  hits.set(ip, [...recent, now]);
+  if (await overLimit(`agent:ip:${clientIp(req)}`, PER_HOUR, 3600)) return res.status(429).json({ ok: false, error: 'Too many messages, please try again later' });
+  if (await overLimit(`agent:day:${new Date().toISOString().slice(0, 10)}`, PER_DAY, 86400)) {
+    return res.status(503).json({ ok: false, error: 'The assistant is busy right now. Please message us on WhatsApp at +91 70750 40406.' });
+  }
 
   const transcript = readMessages(body);
   if (!transcript.length || transcript[transcript.length - 1].role !== 'user') {

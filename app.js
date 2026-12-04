@@ -99,8 +99,10 @@
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&n.classList.contains('open')){n.classList.remove('open');m.setAttribute('aria-expanded','false');m.textContent='Menu';m.focus()}})}
 
   // ---- Package cards: packages with the same grp share one card with a duration switch ----
-  const card=(g,k=0)=>{const x=g[k],img=imgSrc(x),sc=startCity(x);
-    return `<article class="pkg"${g.length>1?` data-grp="${esc(x.grp)}"`:''} data-n="${esc(x.n)}"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${img?`<img src="${img}" alt="" width="800" height="450" loading="lazy" decoding="async">`:''}<span class="badge">${x.d} · ${x.r==='in'?'India':'International'}</span></a>
+  // lead: the first card on the packages page, whose photo is the largest thing on a phone screen; it loads first.
+  // (Not on the homepage, where the hero photo comes first.)
+  const card=(g,k=0,lead=false)=>{const x=g[k],img=imgSrc(x),sc=startCity(x);
+    return `<article class="pkg"${g.length>1?` data-grp="${esc(x.grp)}"`:''} data-n="${esc(x.n)}"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${img?`<img src="${img}" alt="" width="800" height="450" ${lead?'fetchpriority="high"':'loading="lazy"'} decoding="async">`:''}<span class="badge">${x.d} · ${x.r==='in'?'India':'International'}</span></a>
 <div class="body"><h3><a href="${slug(x)}">${esc(x.grp||x.n)}</a></h3>${sc?`<p class="where">Starts in ${esc(sc)}${g.length>1?'':` · ${x.d.replace('N/',' nights / ').replace('D',' days')}`}</p>`:''}
 ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${esc(x.grp)}">${g.map((v,j)=>`<button type="button" data-v="${j}" aria-pressed="${j===k}">${v.d}</button>`).join('')}</div>`:''}
 <ul class="hl">${x.t.slice(0,4).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
@@ -113,6 +115,11 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
     const all=a.closest('[data-list]');const pool=all&&all._list?all._list:P;
     const g=groups(pool.filter(x=>x.grp===a.dataset.grp))[0];const t=document.createElement('div');t.innerHTML=card(g,+b.dataset.v);
     a.replaceWith(t.firstElementChild);document.querySelector(`.pkg[data-n="${CSS.escape(g[+b.dataset.v].n)}"] .dur [data-v="${b.dataset.v}"]`)?.focus()});
+
+  // A package card opened, and from which list
+  document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('.pkg a[href$="-tour-package.html"]');if(!a)return;
+    const l=a.closest('#pkgs')?'home':a.closest('#pkgs-list')?'packages':'related';
+    track('select_item',{item_id:a.getAttribute('href').replace('-tour-package.html',''),item_list_name:l,page_path:location.pathname})});
 
   // Homepage: featured packages in a chosen order
   const feat=$('#pkgs');
@@ -139,7 +146,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       const low=g=>Math.min(...g.map(x=>+x.p.replace(/,/g,'')*(x.cur==='€'?100:1)));
       if(srt==='price')gs.sort((a,b)=>low(a)-low(b));else if(srt==='days')gs.sort((a,b)=>nightsOf(a[0])-nightsOf(b[0]));
       else gs.sort((a,b)=>(a[0].r==='in'?0:1)-(b[0].r==='in'?0:1));
-      lst._list=list;lst.innerHTML=gs.map(g=>card(g,first(g))).join('');
+      lst._list=list;lst.innerHTML=gs.map((g,i)=>card(g,first(g),!i)).join('');
       cnt.textContent=gs.length?`${gs.length} destination${gs.length>1?'s':''}, ${list.length} package${list.length>1?'s':''}`:'No packages match';
       const place=esc(q);
       note.innerHTML=q?`<p>Showing packages for <b>${place}</b> · <a href="packages.html">Clear search</a></p>`:'';
@@ -149,7 +156,8 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       const url=location.pathname+(u.toString()?'?'+u:'');if(push)history.replaceState(null,'',url);
       const h=$('.pagehead h1');if(h)h.textContent=q?`${q} tour packages from Hyderabad`:'Holiday packages from Hyderabad';
     };
-    form.addEventListener('change',()=>render(true));sortSel.addEventListener('change',()=>render(true));
+    const filtered=()=>{const f=Object.fromEntries(new FormData(form));track('filter_apply',{region:f.r||'all',duration:f.dur||'any',trip_type:f.type||'all',sort:sortSel.value,page_path:location.pathname})};
+    form.addEventListener('change',()=>{render(true);filtered()});sortSel.addEventListener('change',()=>{render(true);filtered()});
     $('#reset')?.addEventListener('click',()=>{form.reset();sortSel.value='rec';history.replaceState(null,'',location.pathname+(q?'?q='+encodeURIComponent(q):''));render(true)});
     $('#ftoggle')?.addEventListener('click',e=>{const o=form.classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',o)});
     render(false);
@@ -207,7 +215,8 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   // The floating buttons step aside while they would cover a form control (search, filters, enquiry fields)
   const mb=$('.mbar');
   if(mb){let raf=0;const ctl='form input:not([type=hidden]):not(.hp),form select,form textarea,form button,.filters .chip';
-    const check=()=>{raf=0;mb.classList.remove('dodge');const r=mb.getBoundingClientRect(),pad=8;
+    // Phones have a bottom bar with its own space (body padding), so it never needs to step aside
+    const check=()=>{raf=0;mb.classList.remove('dodge');if(matchMedia('(max-width:700px)').matches)return;const r=mb.getBoundingClientRect(),pad=8;
       const hit=[...document.querySelectorAll(ctl)].some(el=>{if(el.closest('dialog'))return false;const c=el.getBoundingClientRect();return c.width&&c.right>r.left-pad&&c.left<r.right+pad&&c.bottom>r.top-pad&&c.top<r.bottom+pad});
       mb.classList.toggle('dodge',hit)};
     const q2=()=>{if(!raf)raf=requestAnimationFrame(check)};addEventListener('scroll',q2,{passive:true});addEventListener('resize',q2);check()}
@@ -238,14 +247,20 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
     else if(a.href.indexOf('tel:')===0)track('phone_click',{page_path:location.pathname})});
   // Package detail pages: one view_item event per view
   const pv=$('[data-view-item]');
-  if(pv){const [name,id,dur,price,cur]=pv.dataset.viewItem.split('|');track('view_item',{item_name:name,item_id:id,item_variant:dur,value:+price.replace(/,/g,''),currency:cur,page_path:location.pathname})}
+  if(pv){const [name,id,dur,price,cur]=pv.dataset.viewItem.split('|');track('view_item',{item_name:name,item_id:id,item_variant:dur,value:+price.replace(/,/g,''),currency:cur,page_path:location.pathname});
+    // Phones: the bottom bar shows this package's starting price, and its quote button asks about this package
+    const bar=$('.mbar'),qb=$('.mbar .quote');
+    if(bar&&qb){qb.removeAttribute('data-plan');qb.dataset.enq=name;bar.classList.add('pk');bar.insertAdjacentHTML('afterbegin',`<span class="mprice"><small>From</small>${cur==='EUR'?'€':'₹'}${esc(price)}</span>`)}}
 
   // ---- Enquiries: emailed by the /api/enquiry function on Vercel (Zoho Mail SMTP) ----
   // Absolute URL so the form also works on hydholidays.com, which is hosted on AWS.
   const MAIL_API='https://hydholidays-website.vercel.app/api/enquiry';
   const sendMail=data=>fetch(MAIL_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(attr?Object.assign({},data,{attribution:attr}):data)})
     .then(r=>r.json().then(j=>r.ok&&j.ok===true)).catch(()=>false)
-    .then(ok=>{if(ok)track('generate_lead',{form_name:data.form,enquiry_type:data.kind,page_path:location.pathname});return ok});
+    .then(ok=>{if(ok)track('generate_lead',{form_name:data.form,enquiry_type:data.kind,lead_id:data.lead_id,page_path:location.pathname});else track('enquiry_fail',{form_name:data.form,page_path:location.pathname});return ok});
+  // Lead reference (e.g. HH-7F3K): in the email, the WhatsApp text and GA4, so a booking can be traced to its source.
+  // Random, so it says nothing about the person.
+  const newLeadId=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(4));return 'HH-'+[...r].map(b=>A[b%32]).join('')};
   const pad=k=>String(k).padStart(2,'0');
   const monthAhead=k=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+k);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
   const CC=[['+91','India +91'],['+971','UAE +971'],['+966','Saudi Arabia +966'],['+974','Qatar +974'],['+968','Oman +968'],['+965','Kuwait +965'],['+973','Bahrain +973'],['+1','USA / Canada +1'],['+44','UK +44'],['+61','Australia +61'],['+65','Singapore +65'],['+60','Malaysia +60'],['+64','New Zealand +64'],['+49','Germany +49'],['other','Other']];
@@ -272,7 +287,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       <p class="dq-note full">We reply within one working day. Prefer to talk? <a href="tel:+917075040406"><b>+91 70750 40406</b></a></p>
     </div>
     <div class="dq-body dq-done" id="dq-done" hidden>
-      <div class="full dq-ok" id="dq-ok" role="status"><b>Thanks, your enquiry has been sent.</b> We'll reply by phone or email within one working day.</div>
+      <div class="full dq-ok" id="dq-ok" role="status"><b>Thanks, your enquiry has been sent.</b> We'll reply by phone or email within one working day.<span id="dq-ref"></span></div>
       <div class="full dq-fail" id="dq-fail" role="alert" hidden><b>We couldn't send your enquiry.</b> Please check your connection and try again, or send it to us on WhatsApp.</div>
       <a class="btn full" id="dq-wa" target="_blank" rel="noopener" href="#">Send on WhatsApp instead</a>
       <button type="button" class="btn ghost full" id="dq-back">Close</button>
@@ -282,8 +297,11 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   let shownAt=0;
   const show=fields=>{q('dq-fields').hidden=!fields;q('dq-done').hidden=fields;shownAt=Date.now()};
   const monthIn=q('dq-month');monthIn.min=monthAhead(0);monthIn.value=monthAhead(2);
-  let cur=null,mode='package',lastSent='';
+  let cur=null,mode='package',lastSent='',leadId='',started=false;
   const openEnq=(name,o={})=>{cur=o.plan||o.title?null:(P.find(x=>x.n===name)||null);mode=cur?'package':o.plan?'plan':'custom';
+    leadId=newLeadId();started=false;
+    track('enquiry_open',{form_name:'enquiry_popup',enquiry_type:mode,...(cur?{item_id:slug(cur).replace('-tour-package.html','')}:{}),page_path:location.pathname});
+    if(/hotels\.html$/.test(location.pathname))track('hotel_enquiry',{page_path:location.pathname});
     q('dq-title').textContent=cur?`${cur.n} · ${cur.d}`:o.title||(mode==='plan'?'Plan my trip':name||'Plan my trip');
     q('dq-sub').textContent=cur?`From ${money(cur)} ${basis(cur)}${startCity(cur)?` · starts in ${startCity(cur)}`:''}`:o.sub||'Tell us where and when; we send a written quote with hotel names.';
     q('dq-eyebrow').textContent=cur?'Package enquiry':o.eyebrow||'Trip enquiry';
@@ -302,23 +320,27 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
    if(/^\d{4}-\d{2}$/.test(m||'')&&m>=monthIn.min)monthIn.value=m;
    if(pax&&[...q('dq-pax').options].some(o=>o.text===pax))q('dq-pax').value=pax;}
   q('dq-close').addEventListener('click',()=>dlg.close());
+  // First field typed in, once per opening (how many visitors who open the form start filling it in)
+  q('dq-fields').addEventListener('input',e=>{if(!started&&!e.target.classList.contains('hp')){started=true;track('enquiry_start',{form_name:'enquiry_popup',page_path:location.pathname})}});
+  q('dq-wa').addEventListener('click',()=>{if(!q('dq-fail').hidden)track('whatsapp_fallback_click',{form_name:'enquiry_popup',page_path:location.pathname})});
   // Ignore a second tap of a double-tap on Send that lands on this button as the result appears.
   q('dq-back').addEventListener('click',()=>{if(Date.now()-shownAt<700)return;if(q('dq-fail').hidden)dlg.close();else show(true)});
   dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
   q('dq-form').addEventListener('submit',e=>{e.preventDefault();clearErr();
     const name=q('dq-name').value.trim(),cc=q('dq-cc').value,num=q('dq-phone').value.trim(),em=q('dq-email').value.trim();
     const bad=[];if(!name)bad.push('name');if(!phoneOk(cc,num))bad.push('phone');if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))bad.push('email');
-    if(bad.length){bad.forEach(f=>{q('dq-'+f).setAttribute('aria-invalid','true');q('dq-'+f+'-e').hidden=false});q('dq-err').hidden=false;q('dq-'+bad[0]).focus();return}
+    if(bad.length){bad.forEach(f=>{q('dq-'+f).setAttribute('aria-invalid','true');q('dq-'+f+'-e').hidden=false});q('dq-err').hidden=false;q('dq-'+bad[0]).focus();
+      track('enquiry_error',{form_name:'enquiry_popup',field:bad.join(','),page_path:location.pathname});return}
     const phone=(cc==='other'?'':cc+' ')+num, trip=!q('dq-month').closest('label').hidden, dest=q('dq-dest').value.trim();
     const title=q('dq-title').textContent;
-    const txt=['Hello Hyderabad Holidays Co., I would like a quote.',cur?`Package: ${cur.n} ${cur.d} (from ${money(cur)} ${basis(cur)})`:`Enquiry: ${title}`,dest?`Destination: ${dest}`:'',`Name: ${name}`,`Phone: ${phone}`,...(trip?[`Travel month: ${monthIn.value||'-'}`,`Travellers: ${q('dq-pax').value}`]:[]),q('dq-msg').value.trim()?`Details:\n${q('dq-msg').value.trim()}`:'',waRef.trim()].filter(Boolean).join('\n');
+    const txt=['Hello Hyderabad Holidays Co., I would like a quote.',cur?`Package: ${cur.n} ${cur.d} (from ${money(cur)} ${basis(cur)})`:`Enquiry: ${title}`,dest?`Destination: ${dest}`:'',`Name: ${name}`,`Phone: ${phone}`,...(trip?[`Travel month: ${monthIn.value||'-'}`,`Travellers: ${q('dq-pax').value}`]:[]),q('dq-msg').value.trim()?`Details:\n${q('dq-msg').value.trim()}`:'',`Ref: ${leadId}`,waRef.trim()].filter(Boolean).join('\n');
     q('dq-wa').href=WA+encodeURIComponent(txt);
     const data={subject:'Website enquiry: '+title+(dest?' – '+dest:''),name,phone,email:em,enquiry:title,summary:q('dq-sub').textContent,...(dest?{destination:dest}:{}),
-      ...(trip?{travel_month:monthIn.value,travellers:q('dq-pax').value}:{}),details:q('dq-msg').value.trim()||'-',page:location.pathname.split('/').pop()||'index.html',company:q('dq-company').value,form:'enquiry_popup',kind:mode};
+      ...(trip?{travel_month:monthIn.value,travellers:q('dq-pax').value}:{}),details:q('dq-msg').value.trim()||'-',page:location.pathname.split('/').pop()||'index.html',company:q('dq-company').value,form:'enquiry_popup',kind:mode,lead_id:leadId};
     const sig=JSON.stringify(data);
     if(sig===lastSent){q('dq-ok').hidden=false;q('dq-fail').hidden=true;q('dq-wa').hidden=true;q('dq-back').textContent='Close';show(false);return}
     const btn=q('dq-send');btn.disabled=true;btn.textContent='Sending…';
-    sendMail(data).then(ok=>{if(ok)lastSent=sig;q('dq-ok').hidden=!ok;q('dq-fail').hidden=ok;q('dq-wa').hidden=ok;q('dq-back').textContent=ok?'Close':'Try again';show(false);if(ok){q('dq-form').reset();monthIn.value=monthAhead(2)}q(ok?'dq-ok':'dq-fail').focus?.()})
+    sendMail(data).then(ok=>{if(ok)lastSent=sig;q('dq-ok').hidden=!ok;q('dq-fail').hidden=ok;q('dq-wa').hidden=ok;q('dq-back').textContent=ok?'Close':'Try again';show(false);if(ok){q('dq-ref').textContent=` Your reference: ${leadId}.`;q('dq-form').reset();monthIn.value=monthAhead(2)}q(ok?'dq-ok':'dq-fail').focus?.()})
       .finally(()=>{btn.disabled=false;btn.textContent='Send enquiry'})});
 
   // ---- Homepage discovery: Domestic / International tabs and search ----
@@ -358,17 +380,22 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   // ---- Contact page form ----
   const f=$('#enq');
   if(f){const ccSel=$('#f-cc');if(ccSel&&!ccSel.options.length)ccSel.innerHTML=opt(CC);
+    let fStarted=false;
+    f.addEventListener('input',e=>{if(!fStarted&&!e.target.classList.contains('hp')){fStarted=true;track('enquiry_start',{form_name:'contact_page',page_path:location.pathname})}});
+    $('#ok-wa')?.addEventListener('click',()=>track('whatsapp_fallback_click',{form_name:'contact_page',page_path:location.pathname}));
     f.addEventListener('submit',e=>{e.preventDefault();
     const v=id=>($('#'+id)||{}).value?.trim()||'';
     const bad=[];if(!v('f-name'))bad.push('f-name');if(!phoneOk(v('f-cc')||'+91',v('f-phone')))bad.push('f-phone');if(v('f-email')&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('f-email')))bad.push('f-email');
     f.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));f.querySelectorAll('.field-err').forEach(x=>x.hidden=true);
-    if(bad.length){bad.forEach(id=>{$('#'+id).setAttribute('aria-invalid','true');const m=$('#'+id+'-e');if(m)m.hidden=false});$('#'+bad[0]).focus();return}
+    if(bad.length){bad.forEach(id=>{$('#'+id).setAttribute('aria-invalid','true');const m=$('#'+id+'-e');if(m)m.hidden=false});$('#'+bad[0]).focus();
+      track('enquiry_error',{form_name:'contact_page',field:bad.map(x=>x.slice(2)).join(','),page_path:location.pathname});return}
     const phone=(v('f-cc')&&v('f-cc')!=='other'?v('f-cc')+' ':'')+v('f-phone');
-    const txt=['Hello Hyderabad Holidays Co., I have an enquiry.',`Name: ${v('f-name')}`,`Phone: ${phone}`,`Service: ${v('f-svc')}`,v('f-dest')?`Destination: ${v('f-dest')}`:'',v('f-msg')?`Details: ${v('f-msg')}`:'',waRef.trim()].filter(Boolean).join('\n');
+    const lead=newLeadId();
+    const txt=['Hello Hyderabad Holidays Co., I have an enquiry.',`Name: ${v('f-name')}`,`Phone: ${phone}`,`Service: ${v('f-svc')}`,v('f-dest')?`Destination: ${v('f-dest')}`:'',v('f-msg')?`Details: ${v('f-msg')}`:'',`Ref: ${lead}`,waRef.trim()].filter(Boolean).join('\n');
     const a=$('#ok-wa');if(a)a.href=WA+encodeURIComponent(txt);
     const btn=f.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Sending…';
-    sendMail({subject:'Website enquiry: '+v('f-svc')+(v('f-dest')?' – '+v('f-dest'):''),name:v('f-name'),phone,email:v('f-email'),service:v('f-svc'),destination:v('f-dest')||'-',details:v('f-msg')||'-',page:'contact.html',company:v('f-company'),form:'contact_page',kind:'contact'})
-      .then(ok=>{$('#ok').hidden=!ok;$('#fail').hidden=ok;if(ok)f.reset();($('#'+(ok?'ok':'fail'))||{}).focus?.()})
+    sendMail({subject:'Website enquiry: '+v('f-svc')+(v('f-dest')?' – '+v('f-dest'):''),name:v('f-name'),phone,email:v('f-email'),service:v('f-svc'),destination:v('f-dest')||'-',details:v('f-msg')||'-',page:'contact.html',company:v('f-company'),form:'contact_page',kind:'contact',lead_id:lead})
+      .then(ok=>{$('#ok').hidden=!ok;$('#fail').hidden=ok;if(ok){f.reset();const r=$('#ok-ref');if(r)r.textContent=` Your reference: ${lead}.`}($('#'+(ok?'ok':'fail'))||{}).focus?.()})
       .finally(()=>{btn.disabled=false;btn.textContent='Send enquiry'})})}
   if(location.hash==='#enquire'&&!$('#enq'))openEnq('',{plan:true});
 

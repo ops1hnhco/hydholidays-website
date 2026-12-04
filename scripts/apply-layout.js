@@ -40,7 +40,9 @@ const FOOTER = `<footer><div class="wrap">
   <div><p class="ft-title">Visit or call</p><ul><li><a href="tel:+917075040406">+91 70750 40406</a></li><li><a class="wa-link" href="https://wa.me/917075040406" target="_blank" rel="noopener">WhatsApp us</a></li><li><a href="mailto:contact@hydholidays.com">contact@hydholidays.com</a></li><li>Flat No. 406, 4th Floor, Gayathri Residency, KPHB 6th Phase Road, near MedPlus, Kukatpally, Hyderabad, Telangana 500085</li><li>Mon–Sat, 10:00–19:30</li></ul></div>
   <div class="legal"><span>© 2026 Hyderabad Holidays Co. · GSTIN 36APXPL3799R1ZC</span><span>Prices shown are starting prices per person. Your written quote is final.</span></div>
 </div></footer>
-<nav class="mbar" aria-label="Call or WhatsApp"><a class="call" href="tel:+917075040406" aria-label="Call us on +91 70750 40406">${phoneIcon}<span>Call</span></a><a class="wa" href="https://wa.me/917075040406" target="_blank" rel="noopener" aria-label="WhatsApp us">${waIcon}<span>WhatsApp</span></a><button type="button" class="totop" aria-label="Back to top">${topIcon}</button></nav>`;
+<nav class="mbar" aria-label="Contact us"><a class="call" href="tel:+917075040406" aria-label="Call us on +91 70750 40406">${phoneIcon}<span>Call</span></a><a class="wa" href="https://wa.me/917075040406" target="_blank" rel="noopener" aria-label="WhatsApp us">${waIcon}<span>WhatsApp</span></a><button type="button" class="quote" data-plan>Get a quote</button><button type="button" class="totop" aria-label="Back to top">${topIcon}</button></nav>`;
+// On phones (style.css, max-width 700px) .mbar is a bar along the bottom: Call · WhatsApp · Get a quote, with the
+// package's starting price on package pages (added by app.js). On larger screens it stays two round buttons.
 
 const currentFor = f => {
   if (f.startsWith('blog/')) return 'blog.html';

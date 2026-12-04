@@ -49,7 +49,7 @@ jobs:
           WHATSAPP_CHANNEL_URL: ${{ vars.WHATSAPP_CHANNEL_URL }}
       - name: Publish
         run: |
-          git add blog blog.html sitemap.xml
+          git add blog blog.html sitemap.xml scripts/lastmod.json
           if git diff --cached --quiet; then echo "Nothing new to publish"; exit 0; fi
           git config user.name "Hyderabad Holidays Co. blog"
           git config user.email "contact@hydholidays.com"

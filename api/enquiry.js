@@ -2,15 +2,15 @@
 // Sends website enquiries to MAIL_TO through Zoho Mail SMTP.
 // All credentials come from environment variables (see .env.example).
 const nodemailer = require('nodemailer');
+const { cors, clientIp, overLimit } = require('./_guard');
 
 const env = (k, d) => (process.env[k] ?? d);
 const MAX_LEN = 2000;
-const hits = new Map(); // best-effort rate limit per warm instance
 
 const FIELD_LABELS = {
   enquiry: 'Enquiry', summary: 'Summary', name: 'Name', phone: 'Phone', email: 'Email',
   service: 'Service', destination: 'Destination', travel_month: 'Travel month',
-  travellers: 'Travellers', details: 'Details', page: 'Sent from page',
+  travellers: 'Travellers', details: 'Details', page: 'Sent from page', lead_id: 'Reference',
 };
 
 // Ad attribution sent by app.js (D-10): only these keys are accepted, each at most 200 characters.
@@ -35,22 +35,8 @@ function transport() {
   });
 }
 
-function allowedOrigin(origin) {
-  const list = env('ALLOWED_ORIGINS', '').split(',').map(s => s.trim()).filter(Boolean);
-  return !origin || list.length === 0 || list.includes(origin);
-}
-
 module.exports = async (req, res) => {
-  const origin = req.headers.origin || '';
-  if (origin && allowedOrigin(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  }
-  if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Method not allowed' });
-  if (!allowedOrigin(origin)) return res.status(403).json({ ok: false, error: 'Origin not allowed' });
+  if (cors(req, res)) return; // preflight, wrong method or a request not from our pages
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
@@ -59,11 +45,11 @@ module.exports = async (req, res) => {
   // Honeypot: real visitors never fill the hidden "company" field.
   if (clean(body.company)) return res.status(200).json({ ok: true });
 
-  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
-  const now = Date.now();
-  const recent = (hits.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
-  if (recent.length >= 5) return res.status(429).json({ ok: false, error: 'Too many enquiries, please try again later' });
-  hits.set(ip, [...recent, now]);
+  // 5 enquiries per visitor per 10 minutes, 300 a day in all (a flood of spam, not real demand)
+  if (await overLimit(`enq:ip:${clientIp(req)}`, 5, 600)) return res.status(429).json({ ok: false, error: 'Too many enquiries, please try again later' });
+  if (await overLimit(`enq:day:${new Date().toISOString().slice(0, 10)}`, Number(env('ENQUIRY_DAILY_LIMIT', '300')), 86400)) {
+    return res.status(429).json({ ok: false, error: 'Too many enquiries, please try again later' });
+  }
 
   const name = oneLine(body.name), phone = oneLine(body.phone), email = oneLine(body.email);
   // Email is optional (most visitors reply on WhatsApp); if given it must be valid.
@@ -71,10 +57,12 @@ module.exports = async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Name and a 10-digit phone number are required; email must be valid if given' });
   }
 
+  // Reference made by the page (app.js newLeadId), also in the customer's WhatsApp text; anything else is dropped.
+  body.lead_id = /^HH-[A-Z0-9]{4}$/.test(String(body.lead_id || '')) ? body.lead_id : '';
   const rows = Object.keys(FIELD_LABELS)
     .filter(k => clean(body[k]) && clean(body[k]) !== '-')
     .map(k => [FIELD_LABELS[k], clean(body[k])]);
-  const subject = oneLine(body.subject || `Website enquiry: ${body.enquiry || body.service || name}`).slice(0, 150);
+  const subject = (oneLine(body.subject || `Website enquiry: ${body.enquiry || body.service || name}`).slice(0, 140) + (body.lead_id ? ` [${body.lead_id}]` : ''));
 
   const a = body.attribution;
   const attrRows = a && typeof a === 'object' && !Array.isArray(a)

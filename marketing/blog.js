@@ -72,8 +72,8 @@ const WRITE_SYSTEM = `You write the daily news article for the Hyderabad Holiday
 You get a researched brief. If it is not marked READY, or a fact you need is unconfirmed, set ready to false; nothing will be published. Use only the facts in the brief. Never add prices, offers or claims of your own. Where rules change often, tell readers to check the latest before travelling.
 
 Article:
-- title: at most 70 characters, specific and plain (what changed, for whom). No clickbait, no ALL CAPS.
-- description: at most 155 characters, for search results.
+- title: at most 60 characters (search results cut longer titles), specific and plain (what changed, for whom). No clickbait, no ALL CAPS.
+- description: 140 to 155 characters, for search results.
 - summary: 2 sentences: what happened and what it means for travellers from Hyderabad.
 - sections: 2-4 sections with short headings; 350-600 words in total; plain Indian English; short paragraphs. Bullets only where they help (lists of documents, dates, fees). Do not repeat the summary.
 - what_to_do: 2-4 practical steps for the reader.
@@ -176,7 +176,7 @@ function shell({ title, description, url, image, ld = [], inBlogDir }) {
     .replace(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`)
     .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(description)}`)
     .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
-    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${image || SITE + 'logo.png'}`)
+    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${image || SITE + 'images/brand/og-default.jpg'}`)
     .replace(/<meta property="og:type" content="website">/, inBlogDir ? '<meta property="og:type" content="article">' : '$&')
     .replace(' aria-current="page"', '')
     .replace('<a href="blog.html">', '<a href="blog.html" aria-current="page">');
@@ -192,6 +192,7 @@ function renderPost(a, date) {
   const body = a.sections.map(s => `<h2>${esc(s.heading)}</h2>${s.paragraphs.map(p => `<p>${esc(p)}</p>`).join('')}${s.bullets.length ? `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}`).join('\n    ');
   const ld = [
     { '@context': 'https://schema.org', '@type': a.category === 'Offers' ? 'Article' : 'NewsArticle', headline: a.title, description: a.description, datePublished: date, dateModified: date, url,
+      image: [SITE + 'images/brand/og-default.jpg'],
       author: { '@type': 'Organization', name: 'Hyderabad Holidays Co.', url: SITE }, publisher: { '@type': 'Organization', name: 'Hyderabad Holidays Co.', logo: { '@type': 'ImageObject', url: SITE + 'logo.png' } } },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Blog', SITE + 'blog.html'], [a.title, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) },
   ];
@@ -213,7 +214,7 @@ function renderIndex(all) {
   const list = posts.length
     ? `<div class="blog-list">${posts.map(p => `<a class="blog-item" href="${p.file}"><span class="meta">${nice(p.date)} · ${esc(p.category)}</span><h2>${esc(p.title)}</h2><p>${esc(p.description)}</p></a>`).join('')}</div>`
     : '<p class="notice">Our first update is on its way. Check back tomorrow.</p>';
-  const html = shell({ title: 'Travel News & Holiday Ideas | Hyderabad Holidays Co.', description: 'Travel advisories, destination news and holiday ideas for travellers from Hyderabad, checked against official sources.', url: SITE + 'blog.html' })
+  const html = shell({ title: 'Travel News & Holiday Ideas | Hyderabad Holidays Co.', description: 'Travel advisories, festival dates and destination news for holidaymakers from Hyderabad, checked against official sources, with practical tips for each trip.', url: SITE + 'blog.html' })
     + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / Blog</div><h1>Travel news and holiday ideas for travellers from Hyderabad</h1><p>Travel advisories, destination news and holiday ideas, checked against official sources and explained for travellers from Hyderabad.</p></div></div>
 <section><div class="wrap">${list}<div style="max-width:900px">${followCard}</div></div></section>
 ` + FOOT;
