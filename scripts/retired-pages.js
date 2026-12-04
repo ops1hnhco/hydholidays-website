@@ -32,12 +32,16 @@ const page = to => `<!doctype html>
 const expired = path.join(__dirname, 'expired-offers.json');
 if (fs.existsSync(expired)) TO['packages.html'].push(...JSON.parse(fs.readFileSync(expired, 'utf8')));
 
-let n = 0;
-for (const [to, old] of Object.entries(TO)) for (const f of old) {
-  const file = path.join(dir, f);
-  if (fs.existsSync(file)) continue; // never overwrite a real page
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, page(to));
-  n++;
+module.exports = { TO }; // also read by scripts/amplify-rules.js
+
+if (require.main === module) {
+  let n = 0;
+  for (const [to, old] of Object.entries(TO)) for (const f of old) {
+    const file = path.join(dir, f);
+    if (fs.existsSync(file)) continue; // never overwrite a real page
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, page(to));
+    n++;
+  }
+  console.log(`Wrote ${n} redirect pages.`);
 }
-console.log(`Wrote ${n} redirect pages.`);

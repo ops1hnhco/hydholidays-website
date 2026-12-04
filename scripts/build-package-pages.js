@@ -360,7 +360,7 @@ for (const x of P) {
   // Browser title: name, duration, starting price and brand, shortened step by step to stay near 65 characters.
   const base = `${x.n} ${x.d} Tour Package from ${money(x)}`;
   const title = [`${base} | Hyderabad Holidays Co.`, `${x.n} ${x.d} Tour from ${money(x)} | Hyderabad Holidays Co.`, `${x.n} ${x.d} Tour from ${money(x)} | Hydholidays`, `${x.n} ${x.d} from ${money(x)} | Hydholidays`]
-    .find(t => t.length <= 66) || `${x.n} ${x.d} from ${money(x)}`;
+    .find(t => t.length <= 65) || `${x.n} ${x.d} from ${money(x)}`;
   const intro = e.intro;
   const desc = clip(`${x.d} ${x.n} from ${money(x)} ${basis(x)}. Starts in ${from}${to && to !== from ? `, ends in ${to}` : ''}. ${x.t.slice(0, 4).join(', ')}. Day-by-day itinerary and a written quote from our Hyderabad team.`, 158);
   const travelNote = `Travel from Hyderabad to ${from}${to && to !== from ? ` and back from ${to}` : ' and back'}`;
@@ -386,8 +386,11 @@ for (const x of P) {
     ld({ '@context': 'https://schema.org', '@type': 'TouristTrip', name: `${x.n} ${x.d} tour package from Hyderabad`, description: intro, url,
       image: SITE + (imgPath(x) || 'images/brand/og-default.jpg'), touristType: ['Families', 'Couples', 'Groups'],
       itinerary: { '@type': 'ItemList', itemListElement: x.i.map((d, i) => ({ '@type': 'ListItem', position: i + 1, name: `Day ${i + 1}: ${d}` })) },
-      offers: { '@type': 'Offer', price: x.p.replace(/,/g, ''), priceCurrency: x.cur === '€' ? 'EUR' : 'INR', url, availability: 'https://schema.org/InStock', description: `Starting price ${basis(x)}` },
-      provider: { '@type': 'TravelAgency', name: 'Hyderabad Holidays Co.', url: SITE, telephone: '+91-70750-40406' } }),
+      offers: { '@type': 'Offer', price: x.p.replace(/,/g, ''), priceCurrency: x.cur === '€' ? 'EUR' : 'INR', url, availability: 'https://schema.org/InStock', description: `Starting price ${basis(x)}`,
+        priceSpecification: { '@type': 'UnitPriceSpecification', price: x.p.replace(/,/g, ''), priceCurrency: x.cur === '€' ? 'EUR' : 'INR', name: `Starting price ${basis(x)}` },
+        ...(x.u ? { priceValidUntil: x.u } : {}) }, // u: a supplier offer's book-by date
+      // @id ties this to the agency described on the homepage and contact page
+      provider: { '@type': 'TravelAgency', '@id': SITE + '#agency', name: 'Hyderabad Holidays Co.', url: SITE, telephone: '+91-70750-40406' } }),
     ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }),
     ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Packages', SITE + 'packages.html'], [x.n, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }),
   ].join('\n') + '\n</head>');
@@ -447,4 +450,41 @@ for (const x of P) {
 }
 
 console.log(`Built ${P.length} package pages.`);
+
+// Package cards in the HTML of packages.html and index.html, so search engines and visitors without JavaScript
+// see every package with its name, price and link. app.js renders the same cards again on load (filters, duration
+// switch); the card code is taken from app.js itself so both always match.
+{
+  const between = (from, to) => { const a = app.indexOf(from), b = app.indexOf(to, a);
+    if (a < 0 || b < 0) throw new Error(`app.js changed: can't find "${from}" … "${to}" for the pre-rendered cards`);
+    return app.slice(a, b); };
+  const code = between('const slug=x=>', '// Traveller types') + between('const card=(', 'const fill=');
+  const C = Function(code + 'return {card,groups,first,nightsOf};')();
+  // Same rules as app.js: expired supplier offers are hidden; the full list shows India first.
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const live = P.filter(x => !(x.u && x.u < today));
+  // lead (high fetch priority for the first photo) only on packages.html; on the homepage the hero photo comes first.
+  const html = (gs, lead) => gs.map((g, i) => C.card(g, C.first(g), lead && !i)).join('');
+  const put = (file, re, inner) => { const f = path.join(root, file), s = fs.readFileSync(f, 'utf8');
+    if (!re.test(s)) throw new Error(`${file}: card container not found`);
+    fs.writeFileSync(f, s.replace(re, (m, open, close) => open + inner + close)); };
+
+  const all = C.groups(live).sort((a, b) => (a[0].r === 'in' ? 0 : 1) - (b[0].r === 'in' ? 0 : 1));
+  put('packages.html', /(<div class="pkgs" id="pkgs-list" data-list>)[\s\S]*?(<\/div>\s*<div class="card empty" id="empty")/, html(all, true));
+  put('packages.html', /(<p class="count" id="count" role="status" aria-live="polite">)[^<]*(<\/p>)/,
+    `${all.length} destination${all.length > 1 ? 's' : ''}, ${live.length} package${live.length > 1 ? 's' : ''}`);
+  // Every package by name, including the other durations that the cards only reach through their duration switch.
+  const az = r => live.filter(x => x.r === r).sort((a, b) => a.n.localeCompare(b.n) || C.nightsOf(a) - C.nightsOf(b))
+    .map(x => `<li><a href="${slug(x)}">${esc(x.n)} · ${x.d}</a> <small>from ${money(x)}</small></li>`).join('');
+  put('packages.html', /(<!--pkg-index-->)[\s\S]*?(<!--\/pkg-index-->)/,
+    `<details class="pkg-index"><summary>All ${live.length} packages A–Z with starting prices</summary><h3>India</h3><ul>${az('in')}</ul><h3>International</h3><ul>${az('intl')}</ul></details>`);
+
+  const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const tag = /<div class="pkgs" id="pkgs" data-limit="(\d+)" data-featured="([^"]*)">/.exec(idx);
+  if (!tag) throw new Error('index.html: featured card container not found');
+  const want = tag[2].split('|').filter(Boolean);
+  const feat = want.length ? live.filter(x => want.includes(x.grp || x.n)).sort((a, b) => want.indexOf(a.grp || a.n) - want.indexOf(b.grp || b.n)) : live;
+  put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-featured="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, html(C.groups(feat).slice(0, +tag[1] || 6)));
+  console.log(`Pre-rendered ${all.length} package cards in packages.html and ${Math.min(+tag[1] || 6, C.groups(feat).length)} in index.html.`);
+}
 require('./build-sitemap');

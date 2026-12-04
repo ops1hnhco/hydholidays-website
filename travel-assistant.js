@@ -7,6 +7,8 @@
   const STORE = 'hh-assistant-chat';
   const log = $('#chat-log'), form = $('#chat-form'), input = $('#chat-input'), send = $('#chat-send');
   const greeting = log.innerHTML;
+  // GA4: counts only, never the text of the chat
+  const ev = (name, p) => { if (window.gtag) gtag('event', name, Object.assign({ transport_type: 'beacon', page_path: location.pathname }, p)); };
 
   let history = [];
   try { history = JSON.parse(sessionStorage.getItem(STORE) || '[]'); } catch { history = []; }
@@ -86,6 +88,7 @@
       history.push(data.enquirySent ? { role: 'assistant', content: data.reply, enquirySent: true } : { role: 'assistant', content: data.reply });
       save();
       add('assistant', data.reply);
+      ev('assistant_message', { n: history.filter(m => m.role === 'user').length });
       if (data.enquirySent && window.gtag) gtag('event', 'generate_lead', { form_name: 'travel_assistant', page_path: location.pathname });
     } catch (e) {
       typing.remove();
@@ -113,6 +116,7 @@
   });
   input.addEventListener('input', () => { input.style.height = ''; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; });
   $('#chat-suggest').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') ask(e.target.textContent); });
+  $('#chat-wa').addEventListener('click', () => ev('assistant_handoff', { n: history.filter(m => m.role === 'user').length }));
   $('#chat-reset').addEventListener('click', () => { history = []; save(); restore(); input.focus(); });
 
   restore();

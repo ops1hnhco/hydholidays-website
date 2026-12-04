@@ -11,6 +11,11 @@ const STAGING = process.env.STAGING_ENQUIRY_URL;
 const isMobile = info => /mobile/.test(info.project.name);
 
 // Mock the enquiry API (or forward to staging) and record what the page sends; collect analytics events.
+// Every test: never send page views or events to the real Google Analytics property.
+test.beforeEach(async ({ page }) => {
+  await page.route(/googletagmanager|google-analytics|doubleclick|google\.[a-z.]+\/(ads|ccm|pagead)/, r => r.fulfill({ status: 204, body: '' }));
+});
+
 async function setup(page, { fail = false } = {}) {
   const sent = [];
   await page.route(/googletagmanager|google-analytics/, r => r.fulfill({ status: 204, body: '' }));
@@ -250,7 +255,7 @@ test.describe('hero carousel, floating buttons and progress bar', () => {
     await expect(page.locator('#hero-pause')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('back to top sits below WhatsApp, appears after scrolling and returns to the top', async ({ page }) => {
+  test('back to top sits below WhatsApp (above the bar on phones), appears after scrolling and returns to the top', async ({ page }, info) => {
     await setup(page);
     await page.goto('/kashmir-5n6d-tour-package.html');
     const top = page.getByRole('button', { name: 'Back to top' });
@@ -258,8 +263,15 @@ test.describe('hero carousel, floating buttons and progress bar', () => {
     await page.evaluate(() => window.scrollTo(0, 1500));
     await expect(top).toBeVisible();
     const wa = await page.locator('.mbar .wa').boundingBox(), tb = await top.boundingBox();
-    expect(tb.y).toBeGreaterThan(wa.y + wa.height - 1);
-    expect(Math.abs((tb.x + tb.width / 2) - (wa.x + wa.width / 2))).toBeLessThan(2);
+    if (isMobile(info)) {
+      // phones: a round button just above the bottom bar, at the right
+      const bar = await page.locator('.mbar').boundingBox();
+      expect(tb.y + tb.height).toBeLessThanOrEqual(bar.y);
+      expect(bar.x + bar.width - (tb.x + tb.width)).toBeLessThan(24);
+    } else {
+      expect(tb.y).toBeGreaterThan(wa.y + wa.height - 1);
+      expect(Math.abs((tb.x + tb.width / 2) - (wa.x + wa.width / 2))).toBeLessThan(2);
+    }
     expect(tb.width).toBeGreaterThanOrEqual(44);
     await top.click();
     await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5);
@@ -282,7 +294,25 @@ test.describe('hero carousel, floating buttons and progress bar', () => {
 });
 
 test.describe('mobile', () => {
-  test('floating buttons never cover the footer or a form control', async ({ page }, info) => {
+  test('bottom bar offers Call, WhatsApp and a quote; on a package page it shows the price and asks about that package', async ({ page }, info) => {
+    test.skip(!isMobile(info), 'phones only');
+    await setup(page);
+    await page.goto('/');
+    const bar = page.locator('.mbar');
+    for (const name of [/Call/, /WhatsApp/, /Get a quote/]) await expect(bar.getByRole(/Get a quote/.test(name) ? 'button' : 'link', { name })).toBeVisible();
+    const box = await bar.boundingBox(), vp = page.viewportSize();
+    expect(box.width).toBeGreaterThan(vp.width - 2);
+    expect(box.y + box.height).toBeGreaterThan(vp.height - 2);
+    await bar.getByRole('button', { name: 'Get a quote' }).click();
+    await expect(page.locator('#dq-title')).toHaveText('Plan my trip');
+    await page.locator('#dq-close').click();
+    await page.goto('/kashmir-5n6d-tour-package.html');
+    await expect(bar.locator('.mprice')).toContainText('₹16,575');
+    await bar.getByRole('button', { name: 'Get a quote' }).click();
+    await expect(page.locator('#dq-title')).toHaveText('Kashmir Highlights · 5N/6D');
+  });
+
+  test('bottom bar never covers the footer or a form control at the end of a page', async ({ page }, info) => {
     test.skip(!isMobile(info), 'phones only');
     await setup(page);
     for (const url of ['/', '/kashmir-5n6d-tour-package.html', '/contact.html']) {
