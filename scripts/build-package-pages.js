@@ -21,7 +21,8 @@ const OFF = /\b(e-?visas?|visas?|flights?|insurance|airfares?|airlines?|schengen
 
 // Optional per-package overrides in EXTRA: incl / excl (lists replacing the defaults), fullBoard (all meals and
 // porterage included, so they are not listed as extras), dates
-// (departures), indicative (the day-by-day plan is an outline, not the supplier's).
+// (departures), indicative (the day-by-day plan is an outline, not the supplier's), meals (the "not included" meals line,
+// for trips that include some lunches or dinners).
 const EUROPE = {
   place: 'Europe',
   best: 'December brings Christmas markets and winter scenery; days are short and cold, so pack warm. January is quieter and often cheaper.',
@@ -321,6 +322,30 @@ const EXTRA = {
     dates: 'Sails from Vienna on Mondays, Wednesdays and Saturdays in the Christmas market season. Operated by Europamundo as "Danube Christmas Markets - Superior - MS ARENA"; we confirm open dates, cabin deck and the final price with your quote.',
     incl: ['4 nights in an outside cabin on the MS Arena', 'Full board from dinner on day 1 to breakfast on day 5', 'Arrival transfer to the ship', 'Port taxes', 'Porterage when boarding and leaving the ship'],
     excl: ['Optional guided tours in Vienna, Budapest and Bratislava'], fullBoard: true },
+  'Kerala with Varkala': { place: 'Kerala', title: 'Kerala 6N/7D tour package from Hyderabad: Munnar, Alleppey houseboat, Varkala and Kovalam',
+    intro: 'Two nights in the tea hills of Munnar, a night on a private houseboat in the Alleppey backwaters, a night at the Varkala cliffs and two by the sea at Kovalam, with a private car throughout.',
+    best: 'September to March. The June–August monsoon is quieter and greener, good for Ayurveda stays.',
+    incl: ['2 nights in Munnar with breakfast and dinner', '1 night on a private houseboat in Alleppey with breakfast and dinner', '1 night in Varkala and 2 in Kovalam with daily breakfast', 'Private car with driver (for example a Kia Carens) for all transfers and sightseeing', 'Pickup at Kochi airport or railway station, drop at Thiruvananthapuram airport or railway station'],
+    hotels: 'Munnar: Misty Mountain Resort. Varkala: West Bay Marisol. Kovalam: Soma Palmshore. Or similar, subject to availability.',
+    excl: ['Entry tickets, boat rides, the Kathakali and Kalaripayattu show, elephant rides and Ayurvedic massage'],
+    meals: 'Lunch every day, dinner in Varkala and Kovalam, and personal expenses',
+    notes: ['The price is per person when 6 travel together, sharing the car and houseboat. Smaller groups pay more per person; your quote gives the price for your group.'],
+    days: ['kerala-munnar', 'kerala-munnar', 'kerala-alleppey', 'kerala-varkala', 'kerala-kovalam2', 'kerala-kovalam', 'kerala-kovalam'] },
+  'Bangkok & Phuket': { place: 'Thailand', title: 'Thailand 6N/7D tour package from Hyderabad: Bangkok and Phuket',
+    intro: 'Two nights in Bangkok with a day at Safari World and Marine Park, then four in Phuket with a private city tour and a speedboat day to the Phi Phi Islands. Airport transfers are private.',
+    best: 'November to April, the dry season on the Andaman coast. May to October brings rain and rougher seas for island trips.',
+    incl: ['6 nights with daily breakfast: 2 in Bangkok, 4 in Phuket', 'Private airport transfers in Bangkok and Phuket', 'Safari World and Marine Park with admission and lunch (shared tour)', 'Private Phuket city tour', 'Phi Phi Islands by speedboat with lunch (shared tour)'],
+    hotels: 'Bangkok: Ambassador Hotel. Phuket: The Charm Resort. Or similar, subject to availability.',
+    excl: ['Travel from Bangkok to Phuket on day 3: you book it yourself', 'Phi Phi national park fees, paid locally', 'Supplements for festive dates'],
+    meals: 'Meals other than daily breakfast and the two tour lunches, and personal expenses' },
+  Turkey: { title: 'Turkey 10N/11D tour package from Hyderabad: Istanbul, Antalya, Pamukkale and Cappadocia',
+    intro: 'Istanbul and the Bosphorus, the old harbour of Antalya, the white terraces of Pamukkale and the valleys of Cappadocia, on shared guided tours by air-conditioned coach with an English-speaking guide.',
+    best: 'April to June and September to October for mild weather. July and August are hot on the coast, and winters are cold in Cappadocia.',
+    incl: ['10 nights with daily breakfast: 5 in Istanbul, 3 in Antalya, 2 in Cappadocia', '3 local lunches on the Antalya, Pamukkale and North Cappadocia tours', 'Airport transfers as listed in the itinerary', 'Shared guided tours by air-conditioned coach with an English-speaking guide, with the listed entrance fees', 'Hotel and city taxes'],
+    hotels: 'Istanbul: Feronya Hotel Taksim. Antalya: Mediterra Art. Cappadocia: Antique House Hotel. Or similar, subject to availability.',
+    excl: ['Travel between cities on days 4, 7 and 9 (Istanbul to Antalya, Antalya to Cappadocia, Cappadocia to Istanbul): you book these yourself', 'Entry requirements for Turkey: you arrange these yourself', 'Sunrise balloon ride in Cappadocia (about €200 per person, weather permitting) and other optional tours', 'Drinks'],
+    meals: 'Meals other than daily breakfast and the 3 local lunches, and personal expenses',
+    notes: ['A headscarf is needed for mosque visits.'] },
 };
 // Packages added from approved supplier offers (marketing/add-package.js) keep their copy in a JSON file.
 const offersFile = path.join(__dirname, 'package-offers.json');
@@ -427,7 +452,7 @@ for (const x of P) {
     <h2 id="included">What's included</h2>
     <div class="two">
       <div class="card"><h3 style="margin-top:0">Included</h3><ul class="check">${e.incl ? e.incl.map(i => `<li>${esc(i)}</li>`).join('') : `<li>${nights(x.d)} nights' hotel stay on twin sharing with daily breakfast</li><li>Airport transfers and sightseeing by private vehicle</li><li>Entry tickets listed in the itinerary</li>`}</ul></div>
-      <div class="card"><h3 style="margin-top:0">Not included</h3><ul class="cross"><li>${esc(travelNote)}</li>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${e.fullBoard ? 'Personal expenses' : `${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses`}</li><li>${e.fullBoard ? 'Optional activities and tips' : 'Optional activities, tips and porterage'}</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
+      <div class="card"><h3 style="margin-top:0">Not included</h3><ul class="cross"><li>${esc(travelNote)}</li>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${e.meals || (e.fullBoard ? 'Personal expenses' : `${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses`)}</li><li>${e.fullBoard ? 'Optional activities and tips' : 'Optional activities, tips and porterage'}</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
     </div>
     <h2 id="dates">Dates and season</h2>
     <ul>${e.dates ? `<li><b>${e.slabs ? 'Validity' : 'Departures'}:</b> ${esc(e.dates)}</li>` : '<li><b>Departures:</b> any date you choose, subject to hotel availability. We confirm prices for your dates in the quote.</li>'}${(e.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}<li><b>Best time to visit:</b> ${esc(e.best)}</li><li><b>Customise it:</b> add nights, upgrade hotels or make it a private trip for your family or group.</li></ul>

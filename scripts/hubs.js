@@ -47,42 +47,44 @@ const PAGES = [
   },
   {
     file: 'kerala-tour-packages-from-hyderabad.html', kind: 'hub', name: 'Kerala',
-    pick: x => x.grp === 'Kerala',
+    pick: x => x.grp === 'Kerala' || x.n === 'Kerala with Varkala',
     h1: 'Kerala tour packages from Hyderabad',
-    title: 'Kerala Tour Packages from Hyderabad: Compare 3 Trips',
-    desc: 'Compare our 4, 5 and 6-night Kerala tour packages from Hyderabad: Munnar, Thekkady, an Alleppey houseboat night, Fort Kochi or Kovalam, with prices and meals.',
+    title: 'Kerala Tour Packages from Hyderabad: Compare 4 Trips',
+    desc: 'Compare our 4, 5 and 6-night Kerala tour packages from Hyderabad: Munnar, Thekkady, an Alleppey houseboat, Fort Kochi, Varkala or Kovalam, with prices and meals.',
     intro: [
-      'Our three Kerala trips follow the same loop: up into the tea hills of Munnar, across to Thekkady on the edge of the Periyar forests, and down to the Alleppey backwaters for a night on a private houseboat. They differ in what comes after the houseboat: nothing on the shortest, a day in Fort Kochi on the 5-night trip, and two nights on the Kovalam beaches on the longest.',
-      'All three use a private car and driver from start to finish. Prices are per person on twin sharing and cover the trip from Kochi; you book your own journey from Hyderabad.',
+      'Three of our Kerala trips follow the same loop: up into the tea hills of Munnar, across to Thekkady on the edge of the Periyar forests, and down to the Alleppey backwaters for a night on a private houseboat. They differ in what comes after the houseboat: nothing on the shortest, a day in Fort Kochi on the 5-night trip, and two nights on the Kovalam beaches on the longest. A fourth trip skips Thekkady for a night at the Varkala cliffs before Kovalam.',
+      'All four use a private car and driver from start to finish and cover the trip from Kochi; you book your own journey from Hyderabad. Prices are per person on twin sharing, except the Varkala trip, which is priced per person for 6 travelling together.',
     ],
     sections: [
       { h: 'Which Kerala trip suits you', ul: [
         '<b>{link:Kerala Highlights}</b> fits the whole loop into five days: two nights in Munnar for the tea estates and Eravikulam, one in Thekkady and one on the houseboat, then a drop at Kochi airport or railway station. Daily breakfast in the hotels and all meals on the houseboat.',
         '<b>{link:Kerala}</b> follows the same route and adds a day in Fort Kochi and Marine Drive before you leave from Kochi.',
         '<b>{link:Kerala with Kovalam}</b> adds two nights by the sea at Kovalam, near Thiruvananthapuram, after the houseboat. Its starting price is lower than the 5-night trip\'s; starting prices depend on the hotels and season, and your quote confirms the price for your dates.',
+        '<b>{link:Kerala with Varkala}</b> goes from Munnar straight to the houseboat, then spends a night at the Varkala cliffs and two in Kovalam. It is priced per person for 6 travelling together, sharing the car and houseboat; smaller groups pay more per person.',
       ] },
       { h: 'The stops at a glance', ul: [
         '<b>Munnar:</b> tea estates on every slope and the Eravikulam national park, reached on a drive past waterfalls from Kochi.',
         '<b>Thekkady:</b> a spice plantation visit on the edge of the Periyar forests; the Periyar boat ride is optional and paid there.',
         '<b>Alleppey:</b> a night on a private houseboat on the backwaters, with all meals on board.',
-        '<b>Fort Kochi or Kovalam:</b> Fort Kochi and Marine Drive on the 5-night trip, or two nights on the beaches of Kovalam on the 6-night trip.',
+        '<b>Fort Kochi or Kovalam:</b> Fort Kochi and Marine Drive on the 5-night trip, or two nights on the beaches of Kovalam on the 6-night trips.',
+        '<b>Varkala:</b> a night above the sea at Varkala Cliff on the Varkala trip, between the houseboat and Kovalam.',
       ] },
       { h: 'When to go', p: [
         'September to March is the main season, with dry days in the hills and on the backwaters. The June to August monsoon is quieter and greener, a good time for Ayurveda stays if you do not mind rain.',
       ] },
       { h: 'Getting there from Hyderabad', p: [
-        'All three trips start at Kochi, where our driver meets you. The 4 and 5-night trips also end at Kochi. The 6-night trip ends at Thiruvananthapuram, at the airport or railway station, so book your journey home from there.',
+        'All four trips start at Kochi, where our driver meets you. The 4 and 5-night trips also end at Kochi. The 6-night trips end at Thiruvananthapuram, at the airport or railway station, so book your journey home from there.',
       ] },
       { h: 'Good to know before you book', ul: [
-        'The houseboat is private to your group for the night, with all meals on board.',
+        'The houseboat is private to your group for the night, with all meals on board (breakfast and dinner on the Varkala trip).',
         'Entry tickets, the Periyar boat ride, and Kathakali or other shows are not included.',
         'The Padmanabhaswamy temple in Thiruvananthapuram has a strict dress code; dress code items are not included.',
         'Lunch and dinner in the hotels are not included. GST is added as applicable.',
       ] },
     ],
     faqs: [
-      ['How much does a Kerala trip from Hyderabad cost?', 'From {price:Kerala Highlights} per person for 4 nights, {price:Kerala} for 5 nights and {price:Kerala with Kovalam} for 6 nights with Kovalam, all on twin sharing. Travel from Hyderabad to Kochi is not included.'],
-      ['Is the houseboat shared with other guests?', 'No. On all three trips the Alleppey houseboat is private to your group for the night, with all meals on board.'],
+      ['How much does a Kerala trip from Hyderabad cost?', 'From {price:Kerala Highlights} per person for 4 nights, {price:Kerala} for 5 nights and {price:Kerala with Kovalam} for 6 nights with Kovalam, all on twin sharing. The 6-night Varkala trip is {price:Kerala with Varkala} per person for 6 travelling together. Travel from Hyderabad to Kochi is not included.'],
+      ['Is the houseboat shared with other guests?', 'No. On every trip the Alleppey houseboat is private to your group for the night.'],
       ['What is the best time to visit Kerala?', 'September to March. The June to August monsoon is quieter and greener, good for Ayurveda stays.'],
       ['Can we change the route?', 'Yes. We can add nights, drop a stop or swap a place, and send a new written quote for your dates.'],
     ],
@@ -242,7 +244,7 @@ const PAGES = [
   },
   {
     file: 'europe-tour-packages-from-hyderabad.html', kind: 'hub', name: 'Europe',
-    pick: x => x.r === 'intl' && !/^(Thailand|Singapore|Bali Pool Villa)$/.test(x.n),
+    pick: x => x.r === 'intl' && !/^(Thailand|Bangkok & Phuket|Turkey|Vietnam|Singapore|Bali Pool Villa)$/.test(x.n),
     sort: (a, b) => a.cur !== b.cur ? (a.cur === '€' ? 1 : -1) : a.nights - b.nights,
     h1: 'Europe tour packages from Hyderabad',
     title: 'Europe Tour Packages from Hyderabad: Compare {count:europe} Tours',
@@ -400,14 +402,16 @@ const PAGES = [
     pick: x => x.r === 'intl', europeRow: 'europe-tour-packages-from-hyderabad.html',
     h1: 'International tour packages from Hyderabad',
     title: 'International Tour Packages from Hyderabad | Hydholidays',
-    desc: 'International tour packages from Hyderabad: Thailand, Singapore, a Bali pool villa and 16 Europe tours, with what each includes and the best time to go.',
+    desc: 'International tour packages from Hyderabad: Thailand, Turkey, Singapore, a Bali pool villa and {count:europe} Europe tours, with what each includes and the best time to go.',
     intro: [
-      'We book holidays abroad for travellers from Hyderabad: Thailand, Singapore and Bali for a first trip or a honeymoon, and {count:europe} Europe tours, from fixed-date departures in rupees to escorted coach tours priced in euros.',
+      'We book holidays abroad for travellers from Hyderabad: Thailand, Singapore and Bali for a first trip or a honeymoon, Turkey for a longer tour, and {count:europe} Europe tours, from fixed-date departures in rupees to escorted coach tours priced in euros.',
       'The prices cover the holiday on the ground: hotels, transfers and the sightseeing listed. You arrange your own travel to the start city. GST and TCS are added as applicable.',
     ],
     sections: [
       { h: 'Choosing a destination', ul: [
         '<b>{link:Thailand}:</b> Pattaya with a Coral Island speedboat trip and the Alcazar show, then the temples of Bangkok, Safari World and Marine Park. Best from November to March.',
+        '<b>{link:Bangkok & Phuket}:</b> two nights in Bangkok with Safari World, then four in Phuket with a city tour and a speedboat day to the Phi Phi Islands. Best from November to April.',
+        '<b>{link:Turkey}:</b> ten nights through Istanbul, Antalya, Pamukkale and Cappadocia on shared guided tours, priced in euros. You book the travel between cities yourself. Best from April to June and September to October.',
         '<b>{link:Singapore}:</b> Universal Studios, Sentosa with the cable car and Gardens by the Bay, with a city tour and private airport transfers. Good all year.',
         '<b>{link:Bali Pool Villa}:</b> four nights in a deluxe hotel and two in a private pool villa, with water sports, an ATV ride, Ubud and the Kecak dance at Uluwatu. Best from April to October.',
         '<b>Europe:</b> {count:europe} tours from 4 to 15 nights. Compare them on our <a href="europe-tour-packages-from-hyderabad.html">Europe tour packages</a> page.',
@@ -434,7 +438,7 @@ function build(c) {
   const price = x => Number(x.p.replace(/,/g, ''));
   const nights = x => Number(x.d.match(/(\d+)N/)[1]);
   // Counts and the cheapest trip are worked out from the list, never typed in.
-  const asia = /^(Thailand|Singapore|Bali Pool Villa)$/;
+  const asia = /^(Thailand|Bangkok & Phuket|Turkey|Vietnam|Singapore|Bali Pool Villa)$/;
   const europe = P.filter(x => x.r === 'intl' && !asia.test(x.n));
   const counts = { europe: europe.length, inr: europe.filter(x => x.cur !== '€').length,
     em: europe.filter(x => x.cur === '€' && !(EXTRA[x.n] || {}).fullBoard).length };
