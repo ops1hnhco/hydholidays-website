@@ -6,6 +6,10 @@
 // build-package-pages.js) or of the site's policies. Prices are never typed into the copy: write {price:Name} for a
 // package's starting price and {link:Name} for a link to it, so they stay right when prices change.
 // We don't sell travel to the start city, visas or insurance, so the copy never mentions them (the build checks).
+// Which international trips are Europe tours: the same rule as the Europe filter in app.js (TYPES.europe.test).
+const isEurope = (() => { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'app.js'), 'utf8');
+  const m = /europe:\{l:'Europe tours',test:(x=>[^}]*)\}/.exec(src); if (!m) throw new Error("hubs.js: can't find the Europe rule in app.js");
+  return Function('return ' + m[1])(); })();
 
 const PAGES = [
   {
@@ -65,7 +69,7 @@ const PAGES = [
       { h: 'The stops at a glance', ul: [
         '<b>Munnar:</b> tea estates on every slope and the Eravikulam national park, reached on a drive past waterfalls from Kochi.',
         '<b>Thekkady:</b> a spice plantation visit on the edge of the Periyar forests; the Periyar boat ride is optional and paid there.',
-        '<b>Alleppey:</b> a night on a private houseboat on the backwaters, with all meals on board.',
+        '<b>Alleppey:</b> a night on a private houseboat on the backwaters, with all meals on board (breakfast and dinner on the Varkala trip).',
         '<b>Fort Kochi or Kovalam:</b> Fort Kochi and Marine Drive on the 5-night trip, or two nights on the beaches of Kovalam on the 6-night trips.',
         '<b>Varkala:</b> a night above the sea at Varkala Cliff on the Varkala trip, between the houseboat and Kovalam.',
       ] },
@@ -79,7 +83,7 @@ const PAGES = [
         'The houseboat is private to your group for the night, with all meals on board (breakfast and dinner on the Varkala trip).',
         'Entry tickets, the Periyar boat ride, and Kathakali or other shows are not included.',
         'The Padmanabhaswamy temple in Thiruvananthapuram has a strict dress code; dress code items are not included.',
-        'Lunch and dinner in the hotels are not included. GST is added as applicable.',
+        'Lunch is not included. Dinner in the hotels is included only in Munnar on the Varkala trip; on the other trips hotel stays are breakfast only. GST is added as applicable.',
       ] },
     ],
     faqs: [
@@ -244,7 +248,7 @@ const PAGES = [
   },
   {
     file: 'europe-tour-packages-from-hyderabad.html', kind: 'hub', name: 'Europe',
-    pick: x => x.r === 'intl' && !/^(Thailand|Bangkok & Phuket|Turkey|Vietnam|Singapore|Bali Pool Villa)$/.test(x.n),
+    pick: isEurope,
     sort: (a, b) => a.cur !== b.cur ? (a.cur === '€' ? 1 : -1) : a.nights - b.nights,
     h1: 'Europe tour packages from Hyderabad',
     title: 'Europe Tour Packages from Hyderabad: Compare {count:europe} Tours',
@@ -438,8 +442,7 @@ function build(c) {
   const price = x => Number(x.p.replace(/,/g, ''));
   const nights = x => Number(x.d.match(/(\d+)N/)[1]);
   // Counts and the cheapest trip are worked out from the list, never typed in.
-  const asia = /^(Thailand|Bangkok & Phuket|Turkey|Vietnam|Singapore|Bali Pool Villa)$/;
-  const europe = P.filter(x => x.r === 'intl' && !asia.test(x.n));
+  const europe = P.filter(isEurope);
   const counts = { europe: europe.length, inr: europe.filter(x => x.cur !== '€').length,
     em: europe.filter(x => x.cur === '€' && !(EXTRA[x.n] || {}).fullBoard).length };
   const words = n => ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
@@ -455,6 +458,7 @@ function build(c) {
     .replace(/\{cheapest\}/g, () => `${link(cheapest)}, from ${money(cheapest)},`);
   for (const pg of PAGES) { pg.title = fill(pg.title); pg.desc = fill(pg.desc); }
   const meals = x => { const e = EXTRA[x.n] || {}, t = (e.incl || []).join(' ');
+    if (e.mealSummary) return e.mealSummary;
     if (e.fullBoard) return 'All meals on board';
     if (e.dinner || /breakfast and dinner/i.test(t)) return 'Breakfast and dinner';
     if (/all meals on board/i.test(t)) return 'Breakfast; all meals on the houseboat';
@@ -478,6 +482,9 @@ function build(c) {
       .sort(pg.sort || ((a, b) => a.nights - b.nights || a.price - b.price));
     const url = SITE + pg.file;
     const pr = pg.kind === 'theme' && pg.rows !== 'packages' ? forTwo : price;
+    // Trips priced on another basis (a group of 6, basis not confirmed) never take the page's "From ... twin sharing".
+    const twin = x => !x.b || /twin sharing/.test(x.b);
+    const std = xs.filter(twin).length ? xs.filter(twin) : xs;
     const photoX = xs.find(x => imgPath(x)) || xs[0];
     const ogImg = SITE + (imgPath(photoX) || 'images/brand/og-default.jpg');
 
@@ -488,11 +495,13 @@ function build(c) {
         `<tr><th scope="row"><a href="${slug(x)}">${esc(x.n)}</a><small>${esc(x.t.slice(0, 4).join(' · '))}</small></th><td>${x.d}</td><td>${esc(route(x))}</td><td>${esc(hotelCategory(EXTRA[x.n] || {}))}</td><td>${esc(meals(x))}</td><td class="num">${fromCell(x)}</td></tr>`).join('')}</tbody>`;
     } else {
       const groups = [];
-      for (const x of xs) { if (pg.europeRow && x.r === 'intl' && !/^(Thailand|Singapore|Bali Pool Villa)$/.test(x.n)) continue;
+      for (const x of xs) { if (pg.europeRow && isEurope(x)) continue;
         const k = x.grp || x.n; let g = groups.find(g => g.k === k); if (!g) groups.push(g = { k, xs: [] }); g.xs.push(x); }
       groups.forEach(g => g.xs.sort((a, b) => a.nights - b.nights));
-      groups.sort((a, b) => Math.min(...a.xs.map(pr)) - Math.min(...b.xs.map(pr)));
-      const eu = pg.europeRow ? xs.filter(x => x.r === 'intl' && !/^(Thailand|Singapore|Bali Pool Villa)$/.test(x.n)) : [];
+      // Rupee trips first, then euro trips, cheapest first within each (euro and rupee amounts are not comparable).
+      const eur = g => g.xs.every(x => x.cur === '€') ? 1 : 0;
+      groups.sort((a, b) => eur(a) - eur(b) || Math.min(...a.xs.map(pr)) - Math.min(...b.xs.map(pr)));
+      const eu = pg.europeRow ? xs.filter(isEurope) : [];
       rows = `<thead><tr><th scope="col">Destination</th><th scope="col">Trips</th><th scope="col">Best time</th><th scope="col">From</th></tr></thead><tbody>${groups.map(g => { const lo = g.xs.reduce((p, x) => pr(x) < pr(p) ? x : p);
         const e = EXTRA[g.xs[0].n] || {};
         return `<tr><th scope="row">${esc(g.k)}<small>Starts in ${esc(startCity(g.xs[0]))}</small></th><td>${g.xs.map(x => `<a href="${slug(x)}">${x.d}</a>`).join(' · ')}</td><td>${esc((e.best || '').split(/[.;]/)[0])}</td><td class="num">${fromCell(lo)}</td></tr>`; }).join('')}${eu.length ? `<tr><th scope="row">Europe<small>${eu.length} tours</small></th><td><a href="${pg.europeRow}">Compare all Europe tours</a></td><td>April to October; winter departures for Christmas markets</td><td class="num"><b>${lowest(eu)}</b></td></tr>` : ''}</tbody>`;
@@ -543,13 +552,13 @@ function build(c) {
     ${intro.slice(1).map(p => `<p>${p}</p>`).join('')}
     <h2 id="compare">${pg.kind === 'hub' ? `Compare ${esc(pg.name)} packages` : pg.rows === 'packages' ? 'Every trip under ₹15,000' : 'Compare the trips'}</h2>
     <div class="tbl" tabindex="0" role="region" aria-label="${pg.kind === 'hub' ? `${esc(pg.name)} packages compared` : 'Trips compared'}"><table class="cmp">${rows}</table></div>
-    <p class="note">Prices are per person on twin sharing${xs.some(x => x.cur === '€') ? ' (euro prices are for the land tour)' : ''}, for the lowest hotel category and season. Travel from Hyderabad to the start is not included. Your written quote is final.</p>
+    <p class="note">${xs.every(twin) ? `Prices are per person on twin sharing${xs.some(x => x.cur === '€') ? ' (euro prices are for the land tour)' : ''}, for the lowest hotel category and season.` : `Starting prices are on the basis shown for each trip: per person on twin sharing unless the table says otherwise${xs.some(x => x.cur === '€') ? '; euro prices are for the land tour' : ''}.`} Travel from Hyderabad to the start is not included. Your written quote is final.</p>
     ${body}
     <h2 id="faq">Frequently asked questions</h2>
     <div class="faq">${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</div>
     ${related.length ? `<h2>Related</h2><ul class="hub-links">${related.map(p => `<li><a href="${p.file}">${esc(p.h1)}</a></li>`).join('')}</ul>` : ''}
   </article>
-  <aside class="pk-side" aria-label="Enquiry"><div class="card"><small>${esc(pg.h1)}</small><div class="price"><small>From</small><b>${lowest(xs, pr)}</b><small>per person, twin sharing</small></div><p>Tell us your dates and who is travelling, and we send a written quote within one working day.</p><button type="button" class="btn" data-plan>Plan my ${esc(enq)}</button><a class="btn wa-go" href="${wa}" target="_blank" rel="noopener">WhatsApp us</a><a class="btn ghost" href="tel:+917075040406">Call +91 70750 40406</a></div></aside>
+  <aside class="pk-side" aria-label="Enquiry"><div class="card"><small>${esc(pg.h1)}</small><div class="price"><small>From</small><b>${lowest(std, pr)}</b><small>per person, twin sharing</small></div><p>Tell us your dates and who is travelling, and we send a written quote within one working day.</p><button type="button" class="btn" data-plan>Plan my ${esc(enq)}</button><a class="btn wa-go" href="${wa}" target="_blank" rel="noopener">WhatsApp us</a><a class="btn ghost" href="tel:+917075040406">Call +91 70750 40406</a></div></aside>
 </div></section>
 ${others.length ? `<section class="band-sand"><div class="wrap"><div class="head"><div><p class="eyebrow">More to explore</p><h2>${pg.kind === 'hub' ? 'Other destinations' : 'Other kinds of trip'}</h2></div><a class="btn ghost" href="packages.html">All packages</a></div><ul class="hub-links">${others.map(p => `<li><a href="${p.file}">${esc(p.h1)}</a></li>`).join('')}</ul></div></section>` : ''}
 </main>`;
