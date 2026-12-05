@@ -419,6 +419,7 @@ const PAGES = [
         '<b>{link:Vietnam}:</b> eight nights from Hanoi and a Ha Long Bay cruise to Hoi An, Ba Na Hills, Phu Quoc and Ho Chi Minh City. Priced per adult for 4 travelling together; you book the travel between cities yourself.',
         '<b>{link:Singapore}:</b> Universal Studios, Sentosa with the cable car and Gardens by the Bay, with a city tour and private airport transfers. Good all year.',
         '<b>{link:Bali Pool Villa}:</b> four nights in a deluxe hotel and two in a private pool villa, with water sports, an ATV ride, Ubud and the Kecak dance at Uluwatu. Best from April to October.',
+        '<b>{link:Bali Beach Break}:</b> a short beach stay in Kuta or Legian, with water sports, Uluwatu and the Kecak dance, and a day at the Ubud rice terraces and Kintamani, by private car. Best from April to October.',
         '<b>Europe:</b> {count:europe} tours from 4 to 15 nights. Compare them on our <a href="europe-tour-packages-from-hyderabad.html">Europe tour packages</a> page.',
       ] },
     ],

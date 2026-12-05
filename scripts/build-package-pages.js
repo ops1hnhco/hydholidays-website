@@ -364,6 +364,15 @@ const EXTRA = {
     notes: ['The price is per adult when 4 travel together, sharing double or triple standard rooms. Smaller groups pay more per person; your quote gives the price for your group.', 'Children under 3 travel free; children aged 3 to 8 pay 75% of the adult price; from 9 they pay the adult price.'],
     named: 'the starting land price for standard rooms', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
     desc: 'Vietnam 8N/9D from ₹32,000 per adult for 4 travelling together: Hanoi, a Ha Long Bay cruise, Hoi An, Ba Na Hills, Phu Quoc and Ho Chi Minh City.' },
+  'Bali Beach Break': { place: 'Bali', title: 'Bali 3N/4D tour package from Hyderabad: Kuta or Legian beach break',
+    intro: 'Three nights by the beach in Kuta or Legian, with a day of water sports, Uluwatu Temple and the Kecak fire dance, and a day inland at Tegenungan Waterfall, the Tegallalang rice terraces and Kintamani, by private car with an English-speaking driver.',
+    best: 'April to October, the dry season.',
+    incl: ['3 nights in a 3-star hotel in Kuta or Legian with daily breakfast', 'Private airport transfers, with a welcome kit on arrival', 'Private car with an English-speaking driver on days 2 and 3, up to 12 hours a day', 'Water sports at Tanjung Benoa: one round each of parasailing, banana boat and jet ski', 'Uluwatu Temple and Kecak dance entry', 'Water bottles'],
+    hotels: '3-star: Zia Hotel Kuta. 4-star on request: Solia Legian Bali or Risata Bali Resort & Spa, Kuta. Or similar, subject to availability.',
+    excl: ['Entry requirements for Indonesia, including the Bali tourist levy: you arrange and pay these yourself', 'Personal travel cover: you arrange this yourself', 'Entry fees at Tegenungan Waterfall, Tegallalang and Kintamani', 'Swing rides at the jungle swing park', 'Laundry and mini-bar'],
+    notes: ['4-star hotels are available on request at a higher price; your quote gives it.'],
+    named: 'the starting land price with the 3-star hotel', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Bali 3N/4D from ₹15,000 per person, twin sharing: Kuta or Legian, water sports, Uluwatu and the Kecak dance, Ubud rice terraces, private car with driver.' },
 };
 // Packages added from approved supplier offers (marketing/add-package.js) keep their copy in a JSON file.
 const offersFile = path.join(__dirname, 'package-offers.json');
