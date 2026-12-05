@@ -343,7 +343,7 @@ const EXTRA = {
     excl: ['Travel from Bangkok to Phuket on day 3: you book and pay for it yourself (the private transfers at both ends are included)', 'Entry requirements for Thailand and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Phi Phi national park fees, paid locally', 'Supplements for festive dates'],
     meals: 'Meals other than daily breakfast and the two tour lunches, and personal expenses',
     named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
-    desc: 'Thailand 6N/7D from ₹37,500 per person, twin sharing: 2 nights in Bangkok with Safari World, 4 in Phuket with a city tour and the Phi Phi Islands, private airport transfers.' },
+    desc: 'Thailand 6N/7D from ₹37,500 per person, twin sharing: 2 nights in Bangkok with Safari World, 4 in Phuket with a city tour and the Phi Phi Islands.' },
   Turkey: { title: 'Turkey 10N/11D tour package from Hyderabad: Istanbul, Antalya, Pamukkale and Cappadocia',
     intro: 'Istanbul and the Bosphorus, the old harbour of Antalya, the white terraces of Pamukkale and the valleys of Cappadocia, on shared guided tours by air-conditioned coach with an English-speaking guide.',
     best: 'April to June and September to October for mild weather. July and August are hot on the coast, and winters are cold in Cappadocia.',
