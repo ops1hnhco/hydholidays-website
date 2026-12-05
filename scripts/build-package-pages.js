@@ -22,7 +22,7 @@ const OFF = /\b(e-?visas?|visas?|flights?|insurance|airfares?|airlines?|schengen
 // Optional per-package overrides in EXTRA: incl / excl (lists replacing the defaults), fullBoard (all meals and
 // porterage included, so they are not listed as extras), dates
 // (departures), indicative (the day-by-day plan is an outline, not the supplier's), meals (the "not included" meals line,
-// for trips that include some lunches or dinners), mealSummary (the meals column on hub pages), desc (meta description,
+// for trips that include some lunches or dinners), named may also be the price note itself, mealSummary (the meals column on hub pages), desc (meta description,
 // instead of the generated one), named (priced for the named hotels, so no "lowest hotel category" claim).
 const EUROPE = {
   place: 'Europe',
@@ -343,7 +343,7 @@ const EXTRA = {
     excl: ['Travel from Bangkok to Phuket on day 3: you book and pay for it yourself (the private transfers at both ends are included)', 'Entry requirements for Thailand and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Phi Phi national park fees, paid locally', 'Supplements for festive dates'],
     meals: 'Meals other than daily breakfast and the two tour lunches, and personal expenses',
     named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
-    desc: 'Thailand 6N/7D from ₹37,500 per person: 2 nights in Bangkok with Safari World, 4 in Phuket with a city tour and the Phi Phi Islands, private airport transfers.' },
+    desc: 'Thailand 6N/7D from ₹37,500 per person, twin sharing: 2 nights in Bangkok with Safari World, 4 in Phuket with a city tour and the Phi Phi Islands, private airport transfers.' },
   Turkey: { title: 'Turkey 10N/11D tour package from Hyderabad: Istanbul, Antalya, Pamukkale and Cappadocia',
     intro: 'Istanbul and the Bosphorus, the old harbour of Antalya, the white terraces of Pamukkale and the valleys of Cappadocia, on shared guided tours by air-conditioned coach with an English-speaking guide.',
     best: 'April to June and September to October for mild weather. July and August are hot on the coast, and winters are cold in Cappadocia.',
@@ -354,6 +354,16 @@ const EXTRA = {
     notes: ['A headscarf is needed for mosque visits.'],
     named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
     desc: 'Turkey 10N/11D from €935 per adult, twin sharing, land only: Istanbul, Antalya, Pamukkale and Cappadocia on shared guided tours, with breakfast daily.' },
+  Vietnam: { title: 'Vietnam 8N/9D tour package from Hyderabad: Hanoi, Ha Long Bay, Hoi An, Phu Quoc and Ho Chi Minh City',
+    intro: 'Hanoi and a day cruise on Ha Long Bay, Hoi An and the Golden Bridge at Ba Na Hills from Da Nang, three nights on Phu Quoc island, and a last night in Ho Chi Minh City, with private airport transfers and shared tours.',
+    best: 'February to April suits the whole route. Phu Quoc is driest from November to April; Da Nang and Hoi An have their rainy season from September to December.',
+    incl: ['8 nights in standard rooms with daily breakfast: 2 in Hanoi, 2 in Da Nang, 3 in Phu Quoc, 1 in Ho Chi Minh City', 'Private airport transfers (driver only)', 'Tours and entrance tickets as listed in the itinerary, with an English-speaking guide on tours', '2 lunches: an Indian set lunch on the Ha Long Bay cruise and a local buffet lunch in Phu Quoc', 'Vinpearl Safari and VinWonders combo ticket with transfers', 'Water bottle on tour days'],
+    hotels: 'Standard rooms, double or triple sharing, in hotels confirmed in your written quote.',
+    excl: ['Travel between cities on days 3, 5 and 8 (Hanoi to Da Nang, Da Nang to Phu Quoc, Phu Quoc to Ho Chi Minh City): you book and pay for these yourself; the private airport transfers are included', 'Entry requirements for Vietnam and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Lunch and some attractions at Ba Na Hills', 'Early check-in, late check-out and single room supplement', 'Christmas and New Year surcharges and gala dinners', 'Drinks'],
+    meals: 'Meals other than daily breakfast and the 2 tour lunches, and personal expenses',
+    notes: ['The price is per adult when 4 travel together, sharing double or triple standard rooms. Smaller groups pay more per person; your quote gives the price for your group.', 'Children under 3 travel free; children aged 3 to 8 pay 75% of the adult price; from 9 they pay the adult price.'],
+    named: 'the starting land price for standard rooms', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Vietnam 8N/9D from ₹32,000 per adult for 4 travelling together: Hanoi, a Ha Long Bay cruise, Hoi An, Ba Na Hills, Phu Quoc and Ho Chi Minh City.' },
 };
 // Packages added from approved supplier offers (marketing/add-package.js) keep their copy in a JSON file.
 const offersFile = path.join(__dirname, 'package-offers.json');
@@ -452,7 +462,7 @@ for (const x of P) {
     ${e.indicative ? '<p style="color:var(--muted);margin:-4px 0 16px">An outline of the route. The exact day-by-day plan and hotel names are confirmed in your written quote.</p>' : ''}
     <ol class="pk-days${e.days ? ' pk-days-img' : ''}">${x.i.map((d, i) => `<li>${e.days && e.days[i] && e.days[i] !== e.days[i - 1] && fs.existsSync(path.join(root, 'images', e.days[i] + '.jpg')) ? `<img src="images/${e.days[i]}.jpg" alt="${esc(d)}" width="800" height="450" loading="lazy" decoding="async">` : ''}<b>Day ${i + 1}</b><span>${esc(d)}</span></li>`).join('')}</ol>
     <h2 id="price">Price and what it's based on</h2>
-    <p><b>${money(x)} ${esc(basis(x))}</b>, ${e.named ? 'the starting land price for the hotels named below or similar' : 'the starting price for the lowest hotel category and season'}. ${x.cur === '€' ? 'Euro prices are for the land tour only; the rupee amount is set at the exchange rate on your quote. ' : ''}Prices change with travel dates and hotel availability, and the final price is the one on your written quote.</p>
+    <p><b>${money(x)} ${esc(basis(x))}</b>, ${typeof e.named === 'string' ? e.named : e.named ? 'the starting land price for the hotels named below or similar' : 'the starting price for the lowest hotel category and season'}. ${x.cur === '€' ? 'Euro prices are for the land tour only; the rupee amount is set at the exchange rate on your quote. ' : ''}Prices change with travel dates and hotel availability, and the final price is the one on your written quote.</p>
     ${e.slabs ? `<table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td class="num">₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}
     ${siblings.length ? `<p>Other durations: ${siblings.map(o => `<a href="${slug(o)}">${esc(o.n)} · ${o.d} from ${money(o)}</a>`).join(' · ')}</p>` : ''}
     ${hub ? `<p><a href="${hub.file}">Compare all ${esc(hub.name)} packages from Hyderabad</a></p>` : ''}

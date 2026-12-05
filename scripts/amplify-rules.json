@@ -78,12 +78,6 @@
     "condition": null
   },
   {
-    "source": "/vietnam-tour-package.html",
-    "target": "/packages.html",
-    "status": "301",
-    "condition": null
-  },
-  {
     "source": "/flights-hotels.html",
     "target": "/hotels.html",
     "status": "301",

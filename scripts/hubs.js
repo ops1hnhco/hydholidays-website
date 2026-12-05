@@ -69,7 +69,7 @@ const PAGES = [
       { h: 'The stops at a glance', ul: [
         '<b>Munnar:</b> tea estates on every slope and the Eravikulam national park, reached on a drive past waterfalls from Kochi.',
         '<b>Thekkady:</b> a spice plantation visit on the edge of the Periyar forests; the Periyar boat ride is optional and paid there.',
-        '<b>Alleppey:</b> a night on a private houseboat on the backwaters, with all meals on board (breakfast and dinner on the Varkala trip).',
+        '<b>Alleppey:</b> a night on a private houseboat on the backwaters; the meals on board differ by trip, as the table shows.',
         '<b>Fort Kochi or Kovalam:</b> Fort Kochi and Marine Drive on the 5-night trip, or two nights on the beaches of Kovalam on the 6-night trips.',
         '<b>Varkala:</b> a night above the sea at Varkala Cliff on the Varkala trip, between the houseboat and Kovalam.',
       ] },
@@ -80,10 +80,10 @@ const PAGES = [
         'All four trips start at Kochi, where our driver meets you. The 4 and 5-night trips also end at Kochi. The 6-night trips end at Thiruvananthapuram, at the airport or railway station, so book your journey home from there.',
       ] },
       { h: 'Good to know before you book', ul: [
-        'The houseboat is private to your group for the night, with all meals on board (breakfast and dinner on the Varkala trip).',
+        'The houseboat is private to your group for the night. Its meals differ by trip: all meals on board on {link:Kerala Highlights} and {link:Kerala with Kovalam}, breakfast and dinner on {link:Kerala with Varkala}.',
         'Entry tickets, the Periyar boat ride, and Kathakali or other shows are not included.',
         'The Padmanabhaswamy temple in Thiruvananthapuram has a strict dress code; dress code items are not included.',
-        'Lunch is not included. Dinner in the hotels is included only in Munnar on the Varkala trip; on the other trips hotel stays are breakfast only. GST is added as applicable.',
+        'Lunch in the hotels is not included. Hotel stays are breakfast only, except Munnar on the Varkala trip, which includes dinner. GST is added as applicable.',
       ] },
     ],
     faqs: [
@@ -406,9 +406,9 @@ const PAGES = [
     pick: x => x.r === 'intl', europeRow: 'europe-tour-packages-from-hyderabad.html',
     h1: 'International tour packages from Hyderabad',
     title: 'International Tour Packages from Hyderabad | Hydholidays',
-    desc: 'International tour packages from Hyderabad: Thailand, Turkey, Singapore, a Bali pool villa and {count:europe} Europe tours, with what each includes and the best time to go.',
+    desc: 'International tour packages from Hyderabad: Thailand, Vietnam, Turkey, Singapore, a Bali pool villa and {count:europe} Europe tours, with inclusions and the best time to go.',
     intro: [
-      'We book holidays abroad for travellers from Hyderabad: Thailand, Singapore and Bali for a first trip or a honeymoon, Turkey for a longer tour, and {count:europe} Europe tours, from fixed-date departures in rupees to escorted coach tours priced in euros.',
+      'We book holidays abroad for travellers from Hyderabad: Thailand, Singapore and Bali for a first trip or a honeymoon, Vietnam and Turkey for a longer tour, and {count:europe} Europe tours, from fixed-date departures in rupees to escorted coach tours priced in euros.',
       'The prices cover the holiday on the ground: hotels, transfers and the sightseeing listed. You arrange your own travel to the start city. GST and TCS are added as applicable.',
     ],
     sections: [
@@ -416,6 +416,7 @@ const PAGES = [
         '<b>{link:Thailand}:</b> Pattaya with a Coral Island speedboat trip and the Alcazar show, then the temples of Bangkok, Safari World and Marine Park. Best from November to March.',
         '<b>{link:Bangkok & Phuket}:</b> two nights in Bangkok with Safari World, then four in Phuket with a city tour and a speedboat day to the Phi Phi Islands. Best from November to April.',
         '<b>{link:Turkey}:</b> ten nights through Istanbul, Antalya, Pamukkale and Cappadocia on shared guided tours, priced in euros. You book the travel between cities yourself. Best from April to June and September to October.',
+        '<b>{link:Vietnam}:</b> eight nights from Hanoi and a Ha Long Bay cruise to Hoi An, Ba Na Hills, Phu Quoc and Ho Chi Minh City. Priced per adult for 4 travelling together; you book the travel between cities yourself.',
         '<b>{link:Singapore}:</b> Universal Studios, Sentosa with the cable car and Gardens by the Bay, with a city tour and private airport transfers. Good all year.',
         '<b>{link:Bali Pool Villa}:</b> four nights in a deluxe hotel and two in a private pool villa, with water sports, an ATV ride, Ubud and the Kecak dance at Uluwatu. Best from April to October.',
         '<b>Europe:</b> {count:europe} tours from 4 to 15 nights. Compare them on our <a href="europe-tour-packages-from-hyderabad.html">Europe tour packages</a> page.',
@@ -474,6 +475,14 @@ function build(c) {
   const lowest = (xs, pr = price) => { const inr = xs.filter(x => x.cur !== '€'), eur = xs.filter(x => x.cur === '€');
     const m = a => a.reduce((p, x) => pr(x) < pr(p) ? x : p);
     return [inr.length && fmt(m(inr), pr), eur.length && fmt(m(eur), pr)].filter(Boolean).join(' or '); };
+  // The same figures with the basis each is priced on ("per adult, twin sharing, land only", "per person, for 6 ...").
+  // A trip priced by group size is shown at its price for two, which is per person on twin sharing.
+  const lowestWithBasis = (xs, pr = price) => { const m = a => a.reduce((p, x) => pr(x) < pr(p) ? x : p);
+    const picks = [xs.filter(x => x.cur !== '€'), xs.filter(x => x.cur === '€')].filter(a => a.length).map(m);
+    const parts = picks.map(x => ({ amount: fmt(x, pr), label: pr(x) === price(x) ? basis(x) : 'per person, twin sharing' }));
+    return { parts, same: parts.every(p => p.label === parts[0].label) }; };
+  const fromHtml = (xs, pr, small) => { const { parts, same } = lowestWithBasis(xs, pr);
+    return same ? `<b>${parts.map(p => p.amount).join(' or ')}</b>${small(parts[0].label)}` : parts.map(p => `<b>${p.amount}</b>${small(p.label)}`).join(' or '); };
 
   for (const pg of PAGES) {
     let xs = pg.type ? P.filter(x => TYPES[pg.type].g.includes(x.grp || x.n)) : P.filter(pg.pick);
@@ -482,9 +491,11 @@ function build(c) {
       .sort(pg.sort || ((a, b) => a.nights - b.nights || a.price - b.price));
     const url = SITE + pg.file;
     const pr = pg.kind === 'theme' && pg.rows !== 'packages' ? forTwo : price;
-    // Trips priced on another basis (a group of 6, basis not confirmed) never take the page's "From ... twin sharing".
+    // The page's "From": trips on twin sharing, and trips priced by group size at their price for two (forTwo).
+    // Trips priced on another basis (a group of 6, basis not confirmed) never take it.
     const twin = x => !x.b || /twin sharing/.test(x.b);
-    const std = xs.filter(twin).length ? xs.filter(twin) : xs;
+    const fromPool = xs.filter(x => twin(x) || (EXTRA[x.n] || {}).slabs);
+    const std = fromPool.length ? fromPool : xs;
     const photoX = xs.find(x => imgPath(x)) || xs[0];
     const ogImg = SITE + (imgPath(photoX) || 'images/brand/og-default.jpg');
 
@@ -545,7 +556,7 @@ function build(c) {
   <div><small>${pg.kind === 'hub' || pg.rows === 'packages' ? 'Packages' : 'Destinations'}</small><b>${pg.kind === 'hub' || pg.rows === 'packages' ? xs.length : rows.split('<tr>').length - 2}</b></div>
   <div><small>Length</small><b>${nRange[0] === nRange[1] ? nRange[0] : nRange.join('–')} nights</b></div>
   <div><small>Starts in</small><b>${esc(starts.length > 3 ? `${starts.length} cities` : starts.join(', '))}</b></div>
-  <div><small>From</small><b>${lowest(xs, pr)} <span style="font-weight:400;font-size:13px;color:var(--muted)">per person</span></b></div>
+  <div><small>From</small>${fromHtml(std, forTwo, l => ` <span style="font-weight:400;font-size:13px;color:var(--muted)">${esc(l)}</span>`)}</div>
 </div></div>
 <section><div class="wrap pk-body">
   <article class="prose" style="max-width:none">
@@ -558,7 +569,7 @@ function build(c) {
     <div class="faq">${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</div>
     ${related.length ? `<h2>Related</h2><ul class="hub-links">${related.map(p => `<li><a href="${p.file}">${esc(p.h1)}</a></li>`).join('')}</ul>` : ''}
   </article>
-  <aside class="pk-side" aria-label="Enquiry"><div class="card"><small>${esc(pg.h1)}</small><div class="price"><small>From</small><b>${lowest(std, pr)}</b><small>per person, twin sharing</small></div><p>Tell us your dates and who is travelling, and we send a written quote within one working day.</p><button type="button" class="btn" data-plan>Plan my ${esc(enq)}</button><a class="btn wa-go" href="${wa}" target="_blank" rel="noopener">WhatsApp us</a><a class="btn ghost" href="tel:+917075040406">Call +91 70750 40406</a></div></aside>
+  <aside class="pk-side" aria-label="Enquiry"><div class="card"><small>${esc(pg.h1)}</small><div class="price"><small>From</small>${fromHtml(std, forTwo, l => `<small>${esc(l)}</small>`)}</div><p>Tell us your dates and who is travelling, and we send a written quote within one working day.</p><button type="button" class="btn" data-plan>Plan my ${esc(enq)}</button><a class="btn wa-go" href="${wa}" target="_blank" rel="noopener">WhatsApp us</a><a class="btn ghost" href="tel:+917075040406">Call +91 70750 40406</a></div></aside>
 </div></section>
 ${others.length ? `<section class="band-sand"><div class="wrap"><div class="head"><div><p class="eyebrow">More to explore</p><h2>${pg.kind === 'hub' ? 'Other destinations' : 'Other kinds of trip'}</h2></div><a class="btn ghost" href="packages.html">All packages</a></div><ul class="hub-links">${others.map(p => `<li><a href="${p.file}">${esc(p.h1)}</a></li>`).join('')}</ul></div></section>` : ''}
 </main>`;
