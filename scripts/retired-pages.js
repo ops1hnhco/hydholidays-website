@@ -8,7 +8,7 @@ const dir = path.resolve(process.argv[2] || 'site');
 const TO = {
   'packages.html': ['visa.html', 'visa-australia.html', 'visa-canada.html', 'visa-malaysia.html', 'visa-schengen.html',
     'visa-singapore.html', 'visa-thailand.html', 'visa-uae.html', 'visa-uk.html', 'visa-usa.html', 'visa-vietnam.html',
-    'dubai-tour-package.html', 'bali-tour-package.html', 'vietnam-tour-package.html'],
+    'dubai-tour-package.html', 'bali-tour-package.html'],
   'hotels.html': ['flights-hotels.html'],
   'goa-4n5d-tour-package.html': ['goa-tour-package.html'],
   'blog.html': ['blog/2026-10-31-china-visa-hyderabad-apply-embassy-new-delhi.html',

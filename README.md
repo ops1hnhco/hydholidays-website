@@ -62,7 +62,7 @@ We don't offer visa assistance, flight booking or travel insurance, and the site
 - `scripts/build-package-pages.js` refuses to build a package page that mentions visas, flights or insurance.
 - The blog, social media and WhatsApp agents in `marketing/` are told never to write about them
   (`NOT_OFFERED_NOTE` in `marketing/offer.js`), and airfare-only supplier offers are skipped.
-- The old visa pages, the Dubai, Bali and Vietnam packages, `flights-hotels.html` (now `hotels.html`) and the old
+- The old visa pages, the Dubai and Bali packages (Vietnam returned as a package in Dec 2026), `flights-hotels.html` (now `hotels.html`) and the old
   visa and flight blog posts were removed. The Amplify build (`scripts/retired-pages.js`) publishes their old
   addresses as redirects to live pages, so old links and search results still work.
 - Everything removed is in the git history, in the commit before "Remove visa, flight and insurance services".

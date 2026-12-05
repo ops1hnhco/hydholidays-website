@@ -21,7 +21,9 @@ const OFF = /\b(e-?visas?|visas?|flights?|insurance|airfares?|airlines?|schengen
 
 // Optional per-package overrides in EXTRA: incl / excl (lists replacing the defaults), fullBoard (all meals and
 // porterage included, so they are not listed as extras), dates
-// (departures), indicative (the day-by-day plan is an outline, not the supplier's).
+// (departures), indicative (the day-by-day plan is an outline, not the supplier's), meals (the "not included" meals line,
+// for trips that include some lunches or dinners), named may also be the price note itself, mealSummary (the meals column on hub pages), desc (meta description,
+// instead of the generated one), named (priced for the named hotels, so no "lowest hotel category" claim).
 const EUROPE = {
   place: 'Europe',
   best: 'December brings Christmas markets and winter scenery; days are short and cold, so pack warm. January is quieter and often cheaper.',
@@ -321,6 +323,56 @@ const EXTRA = {
     dates: 'Sails from Vienna on Mondays, Wednesdays and Saturdays in the Christmas market season. Operated by Europamundo as "Danube Christmas Markets - Superior - MS ARENA"; we confirm open dates, cabin deck and the final price with your quote.',
     incl: ['4 nights in an outside cabin on the MS Arena', 'Full board from dinner on day 1 to breakfast on day 5', 'Arrival transfer to the ship', 'Port taxes', 'Porterage when boarding and leaving the ship'],
     excl: ['Optional guided tours in Vienna, Budapest and Bratislava'], fullBoard: true },
+  'Kerala with Varkala': { place: 'Kerala', title: 'Kerala 6N/7D tour package from Hyderabad: Munnar, Alleppey houseboat, Varkala and Kovalam',
+    intro: 'Two nights in the tea hills of Munnar, a night on a private houseboat in the Alleppey backwaters, a night at the Varkala cliffs and two by the sea at Kovalam, with a private car throughout.',
+    best: 'September to March. The June–August monsoon is quieter and greener, good for Ayurveda stays.',
+    incl: ['2 nights in Munnar with breakfast and dinner', '1 night on a private houseboat in Alleppey with breakfast and dinner', '1 night in Varkala and 2 in Kovalam with daily breakfast', 'Private car with driver (for example a Kia Carens) for all transfers and sightseeing', 'Pickup at Kochi airport or railway station, drop at Thiruvananthapuram airport or railway station'],
+    hotels: 'Munnar: Misty Mountain Resort. Varkala: West Bay Marisol. Kovalam: Soma Palmshore. Or similar, subject to availability.',
+    excl: ['Entry tickets, the Poovar boat ride, the Kathakali and Kalaripayattu show, elephant rides and Ayurvedic massage (the Alleppey houseboat and its backwater cruise are included)'],
+    meals: 'Lunch every day, dinner in Varkala and Kovalam, and personal expenses',
+    mealSummary: 'Daily breakfast; dinner in Munnar and on the houseboat',
+    named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Kerala 6N/7D from ₹17,850 per person for 6 travelling together: Munnar, a private Alleppey houseboat, Varkala Cliff and Kovalam, with a private car throughout.',
+    notes: ['The price is per person when 6 travel together, sharing the car and houseboat. Smaller groups pay more per person; your quote gives the price for your group.'],
+    days: ['kerala-munnar', 'kerala-munnar', 'kerala-alleppey', 'kerala-varkala', 'kerala-kovalam2', 'kerala-kovalam', 'kerala-kovalam'] },
+  'Bangkok & Phuket': { place: 'Thailand', title: 'Thailand 6N/7D tour package from Hyderabad: Bangkok and Phuket',
+    intro: 'Two nights in Bangkok with a day at Safari World and Marine Park, then four in Phuket with a private city tour and a speedboat day to the Phi Phi Islands. Airport transfers are private.',
+    best: 'November to April, the dry season on the Andaman coast. May to October brings rain and rougher seas for island trips.',
+    incl: ['6 nights with daily breakfast: 2 in Bangkok, 4 in Phuket', 'Private airport transfers in Bangkok and Phuket', 'Safari World and Marine Park with admission and lunch (shared tour)', 'Private Phuket city tour', 'Phi Phi Islands by speedboat with lunch (shared tour)'],
+    hotels: 'Bangkok: Ambassador Hotel. Phuket: The Charm Resort. Or similar, subject to availability.',
+    excl: ['Travel from Bangkok to Phuket on day 3: you book and pay for it yourself (the private transfers at both ends are included)', 'Entry requirements for Thailand and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Phi Phi national park fees, paid locally', 'Supplements for festive dates'],
+    meals: 'Meals other than daily breakfast and the two tour lunches, and personal expenses',
+    named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Thailand 6N/7D from ₹37,500 per person, twin sharing: 2 nights in Bangkok with Safari World, 4 in Phuket with a city tour and the Phi Phi Islands.' },
+  Turkey: { title: 'Turkey 10N/11D tour package from Hyderabad: Istanbul, Antalya, Pamukkale and Cappadocia',
+    intro: 'Istanbul and the Bosphorus, the old harbour of Antalya, the white terraces of Pamukkale and the valleys of Cappadocia, on shared guided tours by air-conditioned coach with an English-speaking guide.',
+    best: 'April to June and September to October for mild weather. July and August are hot on the coast, and winters are cold in Cappadocia.',
+    incl: ['10 nights with daily breakfast: 5 in Istanbul, 3 in Antalya, 2 in Cappadocia', '3 local lunches on the Antalya, Pamukkale and North Cappadocia tours', 'Airport transfers as listed in the itinerary', 'Shared guided tours by air-conditioned coach with an English-speaking guide, with the listed entrance fees', 'Hotel and city taxes'],
+    hotels: 'Istanbul: Feronya Hotel Taksim. Antalya: Mediterra Art. Cappadocia: Antique House Hotel. Or similar, subject to availability.',
+    excl: ['Travel between cities on days 4, 7 and 9 (Istanbul to Antalya, Antalya to Cappadocia, Cappadocia to Istanbul): you book and pay for these yourself; the airport transfers listed in the itinerary are included', 'Entry requirements for Turkey and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Sunrise balloon ride in Cappadocia (about €200 per person, weather permitting) and other optional tours', 'Drinks'],
+    meals: 'Meals other than daily breakfast and the 3 local lunches, and personal expenses',
+    notes: ['A headscarf is needed for mosque visits.'],
+    named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Turkey 10N/11D from €935 per adult, twin sharing, land only: Istanbul, Antalya, Pamukkale and Cappadocia on shared guided tours, with breakfast daily.' },
+  Vietnam: { title: 'Vietnam 8N/9D tour package from Hyderabad: Hanoi, Ha Long Bay, Hoi An, Phu Quoc and Ho Chi Minh City',
+    intro: 'Hanoi and a day cruise on Ha Long Bay, Hoi An and the Golden Bridge at Ba Na Hills from Da Nang, three nights on Phu Quoc island, and a last night in Ho Chi Minh City, with private airport transfers and shared tours.',
+    best: 'February to April suits the whole route. Phu Quoc is driest from November to April; Da Nang and Hoi An have their rainy season from September to December.',
+    incl: ['8 nights in standard rooms with daily breakfast: 2 in Hanoi, 2 in Da Nang, 3 in Phu Quoc, 1 in Ho Chi Minh City', 'Private airport transfers (driver only)', 'Tours and entrance tickets as listed in the itinerary, with an English-speaking guide on tours', '2 lunches: an Indian set lunch on the Ha Long Bay cruise and a local buffet lunch in Phu Quoc', 'Vinpearl Safari and VinWonders combo ticket with transfers', 'Water bottle on tour days'],
+    hotels: 'Standard rooms, double or triple sharing, in hotels confirmed in your written quote.',
+    excl: ['Travel between cities on days 3, 5 and 8 (Hanoi to Da Nang, Da Nang to Phu Quoc, Phu Quoc to Ho Chi Minh City): you book and pay for these yourself; the private airport transfers are included', 'Entry requirements for Vietnam and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Lunch and some attractions at Ba Na Hills', 'Early check-in, late check-out and single room supplement', 'Christmas and New Year surcharges and gala dinners', 'Drinks'],
+    meals: 'Meals other than daily breakfast and the 2 tour lunches, and personal expenses',
+    notes: ['The price is per adult when 4 travel together, sharing double or triple standard rooms. Smaller groups pay more per person; your quote gives the price for your group.', 'Children under 3 travel free; children aged 3 to 8 pay 75% of the adult price; from 9 they pay the adult price.'],
+    named: 'the starting land price for standard rooms', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Vietnam 8N/9D from ₹32,000 per adult for 4 travelling together: Hanoi, a Ha Long Bay cruise, Hoi An, Ba Na Hills, Phu Quoc and Ho Chi Minh City.' },
+  'Bali Beach Break': { place: 'Bali', title: 'Bali 3N/4D tour package from Hyderabad: Kuta or Legian beach break',
+    intro: 'Three nights in the beach resort areas of Kuta or Legian, with a day of water sports, Uluwatu Temple and the Kecak fire dance, and a day inland at Tegenungan Waterfall, the Tegallalang rice terraces and Kintamani, by private car with an English-speaking driver.',
+    best: 'April to October, the dry season.',
+    incl: ['3 nights in a 3-star hotel in Kuta or Legian with daily breakfast', 'Private airport transfers, with a welcome kit on arrival', 'Private car with an English-speaking driver on days 2 and 3, up to 12 hours a day', 'Water sports at Tanjung Benoa: one round each of parasailing, banana boat and jet ski', 'Uluwatu Temple and Kecak dance entry', 'Water bottles'],
+    hotels: '3-star: Zia Hotel Kuta. 4-star on request: Solia Legian Bali or Risata Bali Resort & Spa, Kuta. Or similar, subject to availability.',
+    excl: ['Entry requirements for Indonesia, including the Bali tourist levy: you arrange and pay these yourself', 'Personal travel cover: you arrange this yourself', 'Entry fees at Tegenungan Waterfall, Tegallalang and Kintamani', 'Swing rides at the jungle swing park', 'Laundry and mini-bar'],
+    notes: ['4-star hotels are available on request at a higher price; your quote gives it.'],
+    named: 'the starting land price with the 3-star hotel', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Bali 3N/4D from ₹15,000 per person, twin sharing: Kuta or Legian, water sports, Uluwatu and the Kecak dance, Ubud rice terraces, private car with driver.' },
 };
 // Packages added from approved supplier offers (marketing/add-package.js) keep their copy in a JSON file.
 const offersFile = path.join(__dirname, 'package-offers.json');
@@ -364,7 +416,7 @@ for (const x of P) {
   const title = [`${base} | Hyderabad Holidays Co.`, `${x.n} ${x.d} Tour from ${money(x)} | Hyderabad Holidays Co.`, `${x.n} ${x.d} Tour from ${money(x)} | Hydholidays`, `${x.n} ${x.d} from ${money(x)} | Hydholidays`]
     .find(t => t.length <= 65) || `${x.n} ${x.d} from ${money(x)}`;
   const intro = e.intro;
-  const desc = clip(`${x.d} ${x.n} from ${money(x)} ${basis(x)}. Starts in ${from}${to && to !== from ? `, ends in ${to}` : ''}. ${x.t.slice(0, 4).join(', ')}. Day-by-day itinerary and a written quote from our Hyderabad team.`, 158);
+  const desc = e.desc || clip(`${x.d} ${x.n} from ${money(x)} ${basis(x)}. Starts in ${from}${to && to !== from ? `, ends in ${to}` : ''}. ${x.t.slice(0, 4).join(', ')}. Day-by-day itinerary and a written quote from our Hyderabad team.`, 158);
   const travelNote = `Travel from Hyderabad to ${from}${to && to !== from ? ` and back from ${to}` : ' and back'}`;
   const faqs = [
     [`How much does a ${x.n} trip from Hyderabad cost?`, e.slabs ? `The per-person price depends on group size: ${(e.cur || '₹') + e.slabs[0][1]} each for ${e.slabs[0][0]} travellers, down to ${money(x)} each for a group of ${e.slabs[e.slabs.length - 1][0]} or more. Travel from Hyderabad to ${from} is not included. We send a written quote before you pay.` : `This ${x.d} package starts at ${money(x)} ${basis(x)}. Travel from Hyderabad to ${from} is not included. The final price depends on your dates and hotel category; we send a written quote before you pay.`],
@@ -419,7 +471,7 @@ for (const x of P) {
     ${e.indicative ? '<p style="color:var(--muted);margin:-4px 0 16px">An outline of the route. The exact day-by-day plan and hotel names are confirmed in your written quote.</p>' : ''}
     <ol class="pk-days${e.days ? ' pk-days-img' : ''}">${x.i.map((d, i) => `<li>${e.days && e.days[i] && e.days[i] !== e.days[i - 1] && fs.existsSync(path.join(root, 'images', e.days[i] + '.jpg')) ? `<img src="images/${e.days[i]}.jpg" alt="${esc(d)}" width="800" height="450" loading="lazy" decoding="async">` : ''}<b>Day ${i + 1}</b><span>${esc(d)}</span></li>`).join('')}</ol>
     <h2 id="price">Price and what it's based on</h2>
-    <p><b>${money(x)} ${esc(basis(x))}</b>, the starting price for the lowest hotel category and season. ${x.cur === '€' ? 'Euro prices are for the land tour only; the rupee amount is set at the exchange rate on your quote. ' : ''}Prices change with travel dates and hotel availability, and the final price is the one on your written quote.</p>
+    <p><b>${money(x)} ${esc(basis(x))}</b>, ${typeof e.named === 'string' ? esc(e.named) : e.named ? 'the starting land price for the hotels named below or similar' : 'the starting price for the lowest hotel category and season'}. ${x.cur === '€' ? 'Euro prices are for the land tour only; the rupee amount is set at the exchange rate on your quote. ' : ''}Prices change with travel dates and hotel availability, and the final price is the one on your written quote.</p>
     ${e.slabs ? `<table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td class="num">₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}
     ${siblings.length ? `<p>Other durations: ${siblings.map(o => `<a href="${slug(o)}">${esc(o.n)} · ${o.d} from ${money(o)}</a>`).join(' · ')}</p>` : ''}
     ${hub ? `<p><a href="${hub.file}">Compare all ${esc(hub.name)} packages from Hyderabad</a></p>` : ''}
@@ -427,7 +479,7 @@ for (const x of P) {
     <h2 id="included">What's included</h2>
     <div class="two">
       <div class="card"><h3 style="margin-top:0">Included</h3><ul class="check">${e.incl ? e.incl.map(i => `<li>${esc(i)}</li>`).join('') : `<li>${nights(x.d)} nights' hotel stay on twin sharing with daily breakfast</li><li>Airport transfers and sightseeing by private vehicle</li><li>Entry tickets listed in the itinerary</li>`}</ul></div>
-      <div class="card"><h3 style="margin-top:0">Not included</h3><ul class="cross"><li>${esc(travelNote)}</li>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${e.fullBoard ? 'Personal expenses' : `${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses`}</li><li>${e.fullBoard ? 'Optional activities and tips' : 'Optional activities, tips and porterage'}</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
+      <div class="card"><h3 style="margin-top:0">Not included</h3><ul class="cross"><li>${esc(travelNote)}</li>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${esc(e.meals || (e.fullBoard ? 'Personal expenses' : `${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses`))}</li><li>${e.fullBoard ? 'Optional activities and tips' : 'Optional activities, tips and porterage'}</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
     </div>
     <h2 id="dates">Dates and season</h2>
     <ul>${e.dates ? `<li><b>${e.slabs ? 'Validity' : 'Departures'}:</b> ${esc(e.dates)}</li>` : '<li><b>Departures:</b> any date you choose, subject to hotel availability. We confirm prices for your dates in the quote.</li>'}${(e.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}<li><b>Best time to visit:</b> ${esc(e.best)}</li><li><b>Customise it:</b> add nights, upgrade hotels or make it a private trip for your family or group.</li></ul>
