@@ -66,12 +66,6 @@
     "condition": null
   },
   {
-    "source": "/dubai-tour-package.html",
-    "target": "/packages.html",
-    "status": "301",
-    "condition": null
-  },
-  {
     "source": "/bali-tour-package.html",
     "target": "/packages.html",
     "status": "301",

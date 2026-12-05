@@ -373,6 +373,17 @@ const EXTRA = {
     notes: ['4-star hotels are available on request at a higher price; your quote gives it.'],
     named: 'the starting land price with the 3-star hotel', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
     desc: 'Bali 3N/4D from ₹15,000 per person, twin sharing: Kuta or Legian, water sports, Uluwatu and the Kecak dance, Ubud rice terraces, private car with driver.' },
+  'Dubai & Abu Dhabi': { place: 'Dubai', title: 'Dubai 5N/6D tour package from Hyderabad: Dubai with an Abu Dhabi day trip',
+    intro: 'Five nights in Dubai: a dhow cruise dinner on Dubai Creek, a city tour with the Dubai Mall, the Fountain show and the Address Sky Views glass slide, an evening desert safari, a guided day in Abu Dhabi, and Miracle Garden and Global Village.',
+    best: 'November to March, when it is cool enough for the desert and outdoor sights. Miracle Garden and Global Village open only in the cooler months, roughly October or November to April or May.',
+    incl: ['5 nights in a 3-star hotel in Dubai, with breakfast daily from the second morning', 'Return airport transfers in Dubai', 'Dhow cruise with dinner at Al Seef, Dubai Creek', 'Dubai city tour, the Dubai Mall and the Dubai Fountain show', 'Address Sky Views observation deck, with the glass slide', 'Desert safari with BBQ dinner and live shows', 'Guided Abu Dhabi day tour: BAPS Hindu Mandir and a photo stop outside Ferrari World', 'Dubai Miracle Garden and Global Village entry tickets'],
+    hotels: 'A 3-star hotel in Dubai, named in your written quote.',
+    excl: ['Entry requirements for the UAE and any related fees: you arrange these yourself', 'Dubai tourism fee, paid at the hotel per room per night', 'Ferrari World rides'],
+    meals: 'Meals other than daily breakfast and the 2 dinners (dhow cruise and desert safari), and personal expenses',
+    mealSummary: 'Daily breakfast; dinner on the dhow cruise and the desert safari',
+    notes: ['Miracle Garden and Global Village are open only in the cooler months, roughly October or November to April or May. At other times we offer another visit in their place.', 'The day order is a guide; the final order is confirmed in your written quote.'],
+    named: 'the starting land price with a 3-star hotel', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Dubai 5N/6D from ₹35,000 per person, twin sharing: dhow cruise dinner, city tour and Dubai Mall, desert safari, an Abu Dhabi day trip and Global Village.' },
 };
 // Packages added from approved supplier offers (marketing/add-package.js) keep their copy in a JSON file.
 const offersFile = path.join(__dirname, 'package-offers.json');

@@ -406,9 +406,9 @@ const PAGES = [
     pick: x => x.r === 'intl', europeRow: 'europe-tour-packages-from-hyderabad.html',
     h1: 'International tour packages from Hyderabad',
     title: 'International Tour Packages from Hyderabad | Hydholidays',
-    desc: 'International tour packages from Hyderabad: Thailand, Vietnam, Turkey, Singapore, a Bali pool villa and {count:europe} Europe tours, with inclusions and the best time to go.',
+    desc: 'International tour packages from Hyderabad: Thailand, Dubai, Vietnam, Turkey, Singapore, Bali and {count:europe} Europe tours, with inclusions and the best time to go.',
     intro: [
-      'We book holidays abroad for travellers from Hyderabad: Thailand, Singapore and Bali for a first trip or a honeymoon, Vietnam and Turkey for a longer tour, and {count:europe} Europe tours, from fixed-date departures in rupees to escorted coach tours priced in euros.',
+      'We book holidays abroad for travellers from Hyderabad: Thailand, Dubai, Singapore and Bali for a first trip or a honeymoon, Vietnam and Turkey for a longer tour, and {count:europe} Europe tours, from fixed-date departures in rupees to escorted coach tours priced in euros.',
       'The prices cover the holiday on the ground: hotels, transfers and the sightseeing listed. You arrange your own travel to the start city. GST and TCS are added as applicable.',
     ],
     sections: [
@@ -417,6 +417,7 @@ const PAGES = [
         '<b>{link:Bangkok & Phuket}:</b> two nights in Bangkok with Safari World, then four in Phuket with a city tour and a speedboat day to the Phi Phi Islands. Best from November to April.',
         '<b>{link:Turkey}:</b> ten nights through Istanbul, Antalya, Pamukkale and Cappadocia on shared guided tours, priced in euros. You book the travel between cities yourself. Best from April to June and September to October.',
         '<b>{link:Vietnam}:</b> eight nights from Hanoi and a Ha Long Bay cruise to Hoi An, Ba Na Hills, Phu Quoc and Ho Chi Minh City. Priced per adult for 4 travelling together; you book the travel between cities yourself.',
+        '<b>{link:Dubai & Abu Dhabi}:</b> five nights in Dubai with a dhow cruise dinner, the Dubai Mall and Fountain, a desert safari and Global Village, plus a guided day in Abu Dhabi. Best from November to March.',
         '<b>{link:Singapore}:</b> Universal Studios, Sentosa with the cable car and Gardens by the Bay, with a city tour and private airport transfers. Good all year.',
         '<b>{link:Bali Pool Villa}:</b> four nights in a deluxe hotel and two in a private pool villa, with water sports, an ATV ride, Ubud and the Kecak dance at Uluwatu. Best from April to October.',
         '<b>{link:Bali Beach Break}:</b> a short beach stay in Kuta or Legian, with water sports, Uluwatu and the Kecak dance, and a day at the Ubud rice terraces and Kintamani, by private car. Best from April to October.',
