@@ -237,17 +237,20 @@ async function choosePhoto(client, post, candidates) {
 Post: ${post.topic}
 Headline on the image: ${post.card.headline}
 
-Pick the photo that best suits the post. If the post is about a particular place, the photo must clearly show that place (or, failing that, an unmistakable part of the same region): someone who knows it should recognise it. A similar-looking place elsewhere is not acceptable, and neither is a photo whose tags name a different place. For general topics, any photo that fits the subject is fine. Prefer clear, attractive scenes without close-up faces, text, logos or flags. Answer 0 if none is right; we then use a plain design, which is far better than a misleading photo.` });
+Pick the photo that best suits the post. If the post is about a particular place, the photo must clearly show that place (or, failing that, an unmistakable part of the same region): someone who knows it should recognise it. A similar-looking place elsewhere is not acceptable, and neither is a photo whose tags name a different place. Judge by what the picture shows, not by its tags: tags often only say where a photo was taken. A close-up of an animal, bird, plant, food or object shows no place, even if its tags name the right one, so reject it unless the post is about that very thing. For general topics, any photo that fits the subject is fine. Prefer clear, attractive scenes without close-up faces, text, logos or flags. Answer 0 if none is right; we then use a plain design, which is far better than a misleading photo.` });
   const res = await client.beta.messages.parse({
     model: MODEL,
     max_tokens: 4000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    output_config: { effort: 'low', format: betaZodOutputFormat(PhotoChoice) },
+    // medium, as for the Reel's scenes: at low it accepted a bird photo tagged "Kutch" for a Rann Utsav post (December 2026).
+    output_config: { effort: 'medium', format: betaZodOutputFormat(PhotoChoice) },
     messages: [{ role: 'user', content }],
   });
   const n = res.parsed_output?.photo;
   console.log(`  ${shown.length} photos checked, Claude chose ${n || 'none'}: ${res.parsed_output?.reason || res.stop_reason}`);
+  // Also in the run summary: GitHub's log viewer cuts this long step short, so these lines are often not visible there.
+  if (env('GITHUB_STEP_SUMMARY')) fs.appendFileSync(env('GITHUB_STEP_SUMMARY'), `Photo check (${shown.length} candidates): ${n ? `chose ${shown[n - 1]?.url}` : 'none fits'}. ${res.parsed_output?.reason || res.stop_reason}\n\n`);
   return n >= 1 && n <= shown.length ? shown[n - 1] : null;
 }
 
