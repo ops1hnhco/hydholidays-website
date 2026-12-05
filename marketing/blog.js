@@ -58,6 +58,7 @@ Researching:
 - Prefer official sources (governments, tourism boards, the attractions themselves) and established news outlets. Use at least two sources when you can.
 - Do not state anything as fact unless a page you read supports it. Leave out what you could not confirm.
 - If a story cannot be confirmed, choose a different one that can.
+- Your tools are limited: about 25 searches and 20 page fetches in all. Spend them on confirming, not on surveying: shortlist two or three candidates from the search results, then open the official source for the most promising one first. Once one story is confirmed, stop searching and write the brief.
 ${NOT_OFFERED_NOTE}
 
 Finish with a brief for the writer:
@@ -98,7 +99,7 @@ const Article = pages => z.object({
   channel_message: z.string(),
 });
 
-const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
 
 function checkStop(res, step) {
   if (res.stop_reason === 'refusal') throw new Error(`Claude declined the ${step} step: ${res.stop_details?.explanation || 'no reason given'}`);
@@ -118,7 +119,7 @@ ${brief ? `\nThe owner's brief for today, which takes priority: ${brief}\n` : ''
 Choose and research today's article.`,
   }];
   // Web search runs on Anthropic's side; a long search can pause the turn, so resume it.
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
@@ -128,10 +129,12 @@ Choose and research today's article.`,
       system: RESEARCH_SYSTEM,
       tools: [
         {
-          type: 'web_search_20260209', name: 'web_search', max_uses: 20,
+          // Both limits ran out on 3 and 4 December 2026 (20 searches, 10 fetches), so no story could be confirmed.
+          type: 'web_search_20260209', name: 'web_search', max_uses: 25,
           user_location: { type: 'approximate', city: 'Hyderabad', region: 'Telangana', country: 'IN', timezone: 'Asia/Kolkata' },
         },
-        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 10, max_content_tokens: 20000 },
+        // Smaller pages per fetch keep the cost of the extra fetches about the same.
+        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 20, max_content_tokens: 12000 },
       ],
       messages,
     });
@@ -143,7 +146,7 @@ Choose and research today's article.`,
     }
     messages.push({ role: 'assistant', content: res.content });
   }
-  throw new Error('Research step did not finish after 5 continuations');
+  throw new Error('Research step did not finish after 8 continuations');
 }
 
 async function write(client, brief) {
@@ -259,7 +262,11 @@ const summary = [
 console.log(summary);
 if (env('GITHUB_STEP_SUMMARY')) fs.appendFileSync(env('GITHUB_STEP_SUMMARY'), summary);
 
-if (!a.ready) process.exit(1);
+if (!a.ready) {
+  // Shown as the run's annotation, so the reason is visible without opening the log.
+  console.log('::error title=Article held::The research could not confirm a story, so nothing was published. See the research brief in the run summary; re-run with a brief to try another topic.');
+  process.exit(1);
+}
 if (DRY_RUN) process.exit(0);
 
 fs.mkdirSync(BLOG, { recursive: true });
