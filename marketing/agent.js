@@ -77,6 +77,7 @@ Researching:
 - Do not state anything as fact unless a page you read supports it. Leave out details you could not confirm.
 - If a story cannot be confirmed, pick a different topic of today's kind that can be. A smaller confirmed story beats a bigger unconfirmed one.
 - Never invent prices, discounts or offers of our own.
+- Your tools are limited: about 25 searches and 20 page fetches in all. Spend them on confirming, not on surveying: shortlist two or three candidates from the search results, then open the official source for the most promising one first. Once one topic is confirmed, stop searching and write the brief.
 ${NOT_OFFERED_NOTE}
 
 Finish with a brief for the writer:
@@ -142,7 +143,7 @@ const Post = z.object({
   sources: z.array(z.string()).describe('Source URLs from the brief that the post relies on'),
 });
 
-const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
 
 function checkStop(res, step) {
   if (res.stop_reason === 'refusal') throw new Error(`Claude declined the ${step} step: ${res.stop_details?.explanation || 'no reason given'}`);
@@ -166,7 +167,7 @@ ${brief ? `\nThe owner's brief for today, which takes priority: ${brief}\n` : ''
 Choose and research today's post.`,
   }];
   // Web search runs on Anthropic's side; a long search can pause the turn, so resume it.
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
@@ -176,10 +177,12 @@ Choose and research today's post.`,
       system: RESEARCH_SYSTEM,
       tools: [
         {
-          type: 'web_search_20260209', name: 'web_search', max_uses: 20,
+          // The blog's research ran out of the old limits (20 searches, 10 fetches) on 3 and 4 December 2026.
+          type: 'web_search_20260209', name: 'web_search', max_uses: 25,
           user_location: { type: 'approximate', city: 'Hyderabad', region: 'Telangana', country: 'IN', timezone: 'Asia/Kolkata' },
         },
-        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 10, max_content_tokens: 20000 },
+        // Smaller pages per fetch keep the cost of the extra fetches about the same.
+        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 20, max_content_tokens: 12000 },
       ],
       messages,
     });
@@ -191,7 +194,7 @@ Choose and research today's post.`,
     }
     messages.push({ role: 'assistant', content: res.content });
   }
-  throw new Error('Research step did not finish after 5 continuations');
+  throw new Error('Research step did not finish after 8 continuations');
 }
 
 async function write(client, brief, problems = []) {
@@ -525,4 +528,6 @@ if (env('GITHUB_STEP_SUMMARY')) {
     `<details><summary>Research brief</summary>\n\n${brief}\n\n</details>\n`,
   ].join('\n\n'));
 }
+// Shown as the run's annotation, so the reason is visible without opening the log.
+if (held) console.log('::error title=Post held::The facts could not be confirmed or the post failed its checks, so nothing was posted. See the research brief in the run summary.');
 if (failed || held) process.exit(1);
