@@ -834,6 +834,63 @@ test.describe('trip types carousel', () => {
   });
 });
 
+test.describe('about page', () => {
+  test('one H1, the published details, and every action points to the right place', async ({ page }) => {
+    await setup(page);
+    await page.goto('/about.html');
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('h1')).toHaveText('A local team for holidays near and far');
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://www.hydholidays.com/about.html');
+    await expect(page.locator('main h2')).toHaveText(['It started in KPHB', 'What we can help you plan', 'How we plan your trip', 'Come meet us in Kukatpally']);
+    const main = page.locator('main');
+    await expect(main.getByRole('link', { name: 'Explore tour packages' })).toHaveAttribute('href', 'packages.html');
+    await expect(main.getByRole('link', { name: 'Browse India holidays' })).toHaveAttribute('href', 'packages.html?r=in');
+    await expect(main.getByRole('link', { name: 'Browse international tours' })).toHaveAttribute('href', 'packages.html?r=intl');
+    await expect(main.getByRole('link', { name: 'See hotels & transfers' })).toHaveAttribute('href', 'hotels.html');
+    await expect(main.getByRole('link', { name: 'Get directions' })).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Gayathri%20Residency%2C%20KPHB%206th%20Phase%20Road/);
+    await expect(main.getByRole('link', { name: 'Call us' })).toHaveAttribute('href', 'tel:+917075040406');
+    await expect(main.getByRole('link', { name: 'Message us on WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/917075040406\?text=/);
+    await expect(main).toContainText('Flat No. 406, 4th Floor, Gayathri Residency, KPHB 6th Phase Road, near MedPlus, Kukatpally, Hyderabad, Telangana 500085');
+    await expect(main).toContainText('Monday to Saturday, 10:00 am – 7:30 pm IST');
+    // photos reserve their space; only the first-screen hero photo loads eagerly
+    for (const img of await main.locator('img').all()) {
+      await expect(img).toHaveAttribute('width', /\d+/);
+      await expect(img).toHaveAttribute('height', /\d+/);
+      await expect(img).toHaveAttribute('alt', /.*/);
+    }
+    await expect(main.locator('img[loading=lazy]')).toHaveCount(2);
+    expect(await page.evaluate(() => [...document.querySelectorAll('main img')].every(i => i.complete ? i.naturalWidth > 0 : true))).toBe(true);
+  });
+
+  test('Plan my trip and the group link open the quote popup', async ({ page }) => {
+    await setup(page);
+    await page.goto('/about.html');
+    for (const name of ['Plan my trip', 'Tell us about your group']) {
+      await page.locator('main').getByRole('link', { name }).click();
+      await expect(page.locator('#dq-title')).toBeVisible();
+      await page.locator('#dq-close').click();
+      await expect(page.locator('#dq-title')).toBeHidden();
+    }
+    expect(page.url()).toMatch(/about\.html$/);
+  });
+
+  test('on phones the hero actions come before the photo, and the last office link clears the bottom bar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await setup(page);
+    await page.goto('/about.html');
+    const ctas = await page.locator('.ab-ctas').boundingBox(), img = await page.locator('.ab-hero-fig img').boundingBox();
+    expect(ctas.y + ctas.height).toBeLessThan(img.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const wa = page.locator('main').getByRole('link', { name: 'Message us on WhatsApp' });
+    await wa.scrollIntoViewIfNeeded();
+    const bar = page.locator('.mbar');
+    if (await bar.isVisible()) {
+      const b = await bar.boundingBox(), w = await wa.boundingBox();
+      expect(w.y + w.height).toBeLessThanOrEqual(b.y);
+    }
+  });
+});
+
 test.describe('mobile', () => {
   test('bottom bar offers Call, WhatsApp and a quote; on a package page it shows the price and asks about that package', async ({ page }, info) => {
     test.skip(!isMobile(info), 'phones only');
