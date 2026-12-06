@@ -681,7 +681,7 @@ test.describe('hero carousel, floating buttons and progress bar', () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect.poll(scale).toBe(1);
     await page.setViewportSize({ width: 1366, height: 4000 });
-    await page.goto('/about.html');
+    await page.goto('/shipping.html');
     await expect(page.locator('.progress')).toBeHidden();
   });
 });
@@ -838,11 +838,19 @@ test.describe('about page', () => {
   test('one H1, the published details, and every action points to the right place', async ({ page }) => {
     await setup(page);
     await page.goto('/about.html');
+    const main = page.locator('main');
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('h1')).toHaveText('A local team for holidays near and far');
     await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'https://www.hydholidays.com/about.html');
-    await expect(page.locator('main h2')).toHaveText(['It started in KPHB', 'What we can help you plan', 'How we plan your trip', 'Come meet us in Kukatpally']);
-    const main = page.locator('main');
+    await expect(page.locator('main h2')).toHaveText(['It started in KPHB', 'From the Himalaya to the Alps', 'What you can count on', 'What we can help you plan', 'How we plan your trip', 'Before you book', 'Come meet us in Kukatpally']);
+    // destination tiles open real pages
+    for (const [name, href] of [['Kashmir', 'kashmir-tour-packages-from-hyderabad.html'], ['Thailand', 'thailand-tour-package.html'], ['Europe', 'europe-tour-packages-from-hyderabad.html']])
+      await expect(main.locator('.ab-dests a', { hasText: name }).first()).toHaveAttribute('href', href);
+    for (const href of await main.locator('.ab-dests a').evaluateAll(as => as.map(a => a.getAttribute('href'))))
+      expect((await page.request.get('/' + href)).status(), href).toBe(200);
+    // "good to know" answers open
+    await main.getByText('When do I pay?').click();
+    await expect(main.getByText('An advance of 30% confirms a holiday package')).toBeVisible();
     await expect(main.getByRole('link', { name: 'Explore tour packages' })).toHaveAttribute('href', 'packages.html');
     await expect(main.getByRole('link', { name: 'Browse India holidays' })).toHaveAttribute('href', 'packages.html?r=in');
     await expect(main.getByRole('link', { name: 'Browse international tours' })).toHaveAttribute('href', 'packages.html?r=intl');
@@ -858,7 +866,8 @@ test.describe('about page', () => {
       await expect(img).toHaveAttribute('height', /\d+/);
       await expect(img).toHaveAttribute('alt', /.*/);
     }
-    await expect(main.locator('img[loading=lazy]')).toHaveCount(2);
+    await expect(main.locator('.ab-collage img:not([loading])')).toHaveCount(3);
+    await expect(main.locator('img[loading=lazy]')).toHaveCount(await main.locator('img').count() - 3);
     expect(await page.evaluate(() => [...document.querySelectorAll('main img')].every(i => i.complete ? i.naturalWidth > 0 : true))).toBe(true);
   });
 
@@ -878,7 +887,7 @@ test.describe('about page', () => {
     await page.setViewportSize({ width: 320, height: 640 });
     await setup(page);
     await page.goto('/about.html');
-    const ctas = await page.locator('.ab-ctas').boundingBox(), img = await page.locator('.ab-hero-fig img').boundingBox();
+    const ctas = await page.locator('.ab-ctas').boundingBox(), img = await page.locator('.ab-collage').boundingBox();
     expect(ctas.y + ctas.height).toBeLessThan(img.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     const wa = page.locator('main').getByRole('link', { name: 'Message us on WhatsApp' });
