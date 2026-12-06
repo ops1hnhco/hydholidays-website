@@ -141,7 +141,7 @@ test.describe('finding a trip', () => {
   test('"Popular this season" follows the Domestic / International tab', async ({ page }) => {
     await setup(page);
     await page.goto('/');
-    const badges = () => page.locator('#pkgs .badge').allTextContents();
+    const badges = () => page.locator('#pkgs .pkg').evaluateAll(a => a.map(x => x.dataset.r === 'in' ? 'India' : 'International'));
     await expect(page.locator('#pkgs .pkg')).toHaveCount(6);
     expect((await badges()).every(b => b.endsWith('India'))).toBe(true);
     await expect(page.locator('#pkgs-all')).toHaveAttribute('href', 'packages.html?r=in');
@@ -196,9 +196,62 @@ test.describe('finding a trip', () => {
     await page.locator('.pk-glance').getByRole('button', { name: 'Get a quote' }).click();
     await expect(page.locator('#dq-title')).toHaveText('Kashmir Highlights · 5N/6D');
     await page.locator('#dq-close').click();
-    // Cards: each duration button shows its starting price
+    // Packages page cards: each duration button shows its starting price
+    await page.goto('/packages.html');
+    await expect(page.locator('#pkgs-list .pkg[data-grp="Kashmir"] .dur button').first()).toHaveText(/^4N\/5D ₹[\d,]+$/);
+  });
+
+  test('"Popular this season" cards: photo, length, route, price with basis and one action that follow the duration', async ({ page }) => {
+    await setup(page);
     await page.goto('/');
-    await expect(page.locator('#pkgs .pkg[data-grp="Kashmir"] .dur button').first()).toHaveText(/^4N\/5D ₹[\d,]+$/);
+    const card = () => page.locator('#pkgs .pkg[data-grp="Kashmir"]');
+    await expect(page.locator('#pkgs .badge')).toHaveCount(0);
+    // Opens on the shortest duration with a standard price (5N/6D); 4N/5D is a group price.
+    await expect(card().locator('.f-len')).toHaveText('5 nights / 6 days');
+    await expect(card().locator('.f-route')).toContainText('Srinagar');
+    await expect(card().locator('.f-amt')).toHaveText('From ₹16,575');
+    await expect(card().locator('.f-basis')).toHaveText('per person, twin sharing');
+    await expect(card().locator('.f-go')).toHaveAttribute('href', 'kashmir-5n6d-tour-package.html');
+    await expect(card().locator('.btn')).toHaveCount(1);
+    await card().getByRole('button', { name: '4N/5D' }).click();
+    await expect(card().getByRole('button', { name: '4N/5D' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(card().getByRole('button', { name: '4N/5D' })).toBeFocused();
+    await expect(card().locator('.f-len')).toHaveText('4 nights / 5 days');
+    await expect(card().locator('.f-amt b')).toHaveText('₹10,050');
+    await expect(card().locator('.f-basis')).toHaveText('per person in a group of 16 or more (₹16,000 each for 2)');
+    await expect(card().locator('.f-go')).toHaveAttribute('href', 'kashmir-4n5d-tour-package.html');
+    // International cards use the same real prices and basis
+    await page.getByRole('tab', { name: 'International' }).click();
+    const eu = page.locator('#pkgs .pkg[data-n="Europe Highlights"]');
+    await expect(eu.locator('.f-amt b')).toHaveText('₹86,499');
+    await expect(eu.locator('.f-len')).toHaveText('7 nights / 8 days');
+    // Euro prices keep their currency and "land only"
+    const tr = page.locator('#pkgs .pkg[data-n="Turkey"]');
+    await expect(tr.locator('.f-amt b')).toHaveText(/^€/);
+    await expect(tr.locator('.f-basis')).toContainText('land only');
+  });
+
+  test('every "Popular this season" card shows a real photo', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium', 'photo files are browser independent');
+    await setup(page);
+    for (const tab of ['Domestic', 'International']) {
+      await page.goto('/');
+      await page.getByRole('tab', { name: tab }).click();
+      await page.locator('#pkgs img').evaluateAll(imgs => imgs.forEach(i => { i.loading = 'eager'; }));
+      await expect.poll(() => page.locator('#pkgs .pkg').evaluateAll(a => a.filter(x => { const i = x.querySelector('.art img'); return !i || !i.complete || !i.naturalWidth; }).map(x => x.dataset.n)), { message: tab }).toEqual([]);
+    }
+  });
+
+  test('"Popular this season" cards line up and fit a 320px screen', async ({ page }) => {
+    await setup(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    const tops = sel => page.locator('#pkgs .pkg').evaluateAll((a, s) => a.slice(0, 3).map(x => Math.round(x.querySelector(s).getBoundingClientRect().top)), sel);
+    for (const sel of ['.f-price', '.f-go']) expect(new Set(await tops(sel)).size, sel).toBe(1);
+    await page.setViewportSize({ width: 320, height: 740 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const box = await page.locator('#pkgs .pkg').first().boundingBox();
+    expect(box.width).toBeLessThanOrEqual(300);
   });
 
   test('every destination in the homepage lists finds at least one package', async ({ page }, info) => {

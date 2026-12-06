@@ -113,13 +113,21 @@
 ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${esc(x.grp)}">${g.map((v,j)=>`<button type="button" data-v="${j}" aria-pressed="${j===k}">${v.d} <small>${money(v)}</small></button>`).join('')}</div>`:''}
 <ul class="hl">${x.t.slice(0,4).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
 <div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a><button type="button" class="btn ghost enq-btn" data-enq="${esc(x.n)}">Enquire</button></div></div></div></article>`};
+  // Homepage "Popular this season" card: photo (no text on it), destination, length in words, route, durations,
+  // price with its basis, one action. Its parts sit in five rows that line up across a row of cards (style.css).
+  const featCard=(g,k=0)=>{const x=g[k],img=imgSrc(x),len=x.d.replace(/^(\d+)N\/(\d+)D$/,(m,n,d)=>`${n} night${n==='1'?'':'s'} / ${d} day${d==='1'?'':'s'}`);
+    return `<article class="pkg pkg-f"${g.length>1?` data-grp="${esc(x.grp)}"`:''} data-n="${esc(x.n)}" data-r="${x.r}"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${img?`<img src="${img}" alt="" width="800" height="450" loading="lazy" decoding="async">`:''}</a>
+<div class="f-head"><h3><a href="${slug(x)}">${esc(x.grp||x.n)}</a></h3><p class="f-len">${len}</p>${x.t.length?`<p class="f-route">${x.t.slice(0,4).map(esc).join(' · ')}</p>`:''}</div>
+<div class="f-opts">${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${esc(x.grp)}">${g.map((v,j)=>`<button type="button" data-v="${j}" aria-pressed="${j===k}">${v.d}</button>`).join('')}</div>`:''}</div>
+<div class="f-price"><p class="f-amt"><span>From</span> <b>${money(x)}</b></p><p class="f-basis">${esc(basis(x))}</p></div>
+<a class="btn f-go" href="${slug(x)}">View itinerary<span class="sr-only">: ${esc(x.n)}, ${x.d}</span></a></article>`};
   const groups=list=>{const out=[],seen={};list.forEach(x=>{if(!x.grp)return out.push([x]);if(!seen[x.grp])out.push(seen[x.grp]=[]);seen[x.grp].push(x)});out.forEach(g=>g.sort((a,b)=>nightsOf(a)-nightsOf(b)));return out};
   // Cards open on the shortest duration with the standard price basis (not a group-only price).
   const first=g=>Math.max(0,g.findIndex(x=>!x.b));
-  const fill=(el,list,lim=99)=>{el.innerHTML=groups(list).slice(0,lim).map(g=>card(g,first(g))).join('')};
+  const fill=(el,list,lim=99,mk=card)=>{el.innerHTML=groups(list).slice(0,lim).map(g=>mk(g,first(g))).join('')};
   document.addEventListener('click',e=>{const b=e.target.closest('.dur [data-v]');if(!b)return;const a=b.closest('.pkg');
     const all=a.closest('[data-list]');const pool=all&&all._list?all._list:P;
-    const g=groups(pool.filter(x=>x.grp===a.dataset.grp))[0];const t=document.createElement('div');t.innerHTML=card(g,+b.dataset.v);
+    const g=groups(pool.filter(x=>x.grp===a.dataset.grp))[0];const t=document.createElement('div');t.innerHTML=(a.classList.contains('pkg-f')?featCard:card)(g,+b.dataset.v);
     a.replaceWith(t.firstElementChild);document.querySelector(`.pkg[data-n="${CSS.escape(g[+b.dataset.v].n)}"] .dur [data-v="${b.dataset.v}"]`)?.focus()});
 
   // A package card opened, and from which list
@@ -132,7 +140,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   const showFeat=t=>{if(!feat)return;const r=t==='i'?'intl':'in',want=(feat.dataset['featured'+t.toUpperCase()]||'').split('|').filter(Boolean);
     const pool=P.filter(x=>x.r===r);
     const list=want.length?pool.filter(x=>want.includes(x.grp||x.n)).sort((a,b)=>want.indexOf(a.grp||a.n)-want.indexOf(b.grp||b.n)):pool;
-    fill(feat,list,+feat.dataset.limit||6);feat.dataset.t=t;
+    fill(feat,list,+feat.dataset.limit||6,featCard);feat.dataset.t=t;
     if(featAll){featAll.href='packages.html?r='+r;featAll.textContent=t==='i'?'All international packages':'All India packages'}};
   if(feat&&!$('#qs'))showFeat('d');
 

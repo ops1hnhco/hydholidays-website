@@ -220,6 +220,27 @@ form .ok{grid-column:1/-1;color:var(--accent);font-weight:600}
 .dur button[aria-pressed="true"] small{color:inherit;opacity:.85}
 .dur button:hover{border-color:var(--ink)}
 
+/* homepage "Popular this season" cards (app.js featCard): photo-led, five rows that line up across each row of cards */
+#pkgs .pkg-f{display:flex;flex-direction:column;border-radius:18px;background:var(--surface)}
+@supports (grid-template-rows:subgrid){#pkgs .pkg-f{display:grid;grid-template-rows:subgrid;grid-row:span 5;row-gap:0}}
+#pkgs .pkg-f .art{aspect-ratio:16/10}
+#pkgs .pkg-f .art img{object-position:50% 45%}
+#pkgs .pkg-f:hover{box-shadow:var(--shadow)}
+.pkg-f .f-head{padding:var(--s5) var(--s5) 0;display:flex;flex-direction:column;gap:4px}
+.pkg-f h3{font-size:clamp(1.25rem,1.15rem + .4vw,1.5rem)}
+.pkg-f .f-len{font-weight:600;font-size:15px;color:var(--ink)}
+.pkg-f .f-route{font-size:var(--fs-small);color:var(--muted);line-height:1.45}
+.pkg-f .f-opts{padding:var(--s4) var(--s5) 0}
+.pkg-f .dur button{min-height:44px;min-width:64px;padding:6px 14px;border-radius:999px;font-size:14px}
+.pkg-f .f-price{margin:var(--s4) var(--s5) 0;padding-top:var(--s4);border-top:1px solid var(--line)}
+.pkg-f .f-amt{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pkg-f .f-amt span{font-size:var(--fs-small);font-weight:600;color:var(--muted);margin-right:2px}
+.pkg-f .f-amt b{font:700 26px/1.2 var(--body)}
+.pkg-f .f-basis{font-size:var(--fs-small);color:var(--muted);line-height:1.4}
+.pkg-f .f-go{margin:var(--s4) var(--s5) var(--s5)}
+@supports not (grid-template-rows:subgrid){.pkg-f .f-price{margin-top:auto}}
+@media (max-width:420px){.pkg-f .f-head{padding:var(--s4) var(--s4) 0}.pkg-f .f-opts{padding:var(--s3) var(--s4) 0}.pkg-f .f-price{margin:var(--s3) var(--s4) 0;padding-top:var(--s3)}.pkg-f .f-go{margin:var(--s3) var(--s4) var(--s4)}}
+
 /* traveller types */
 .types{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s4)}
 .type{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:220px;border-radius:var(--r);overflow:hidden;color:#fff;text-decoration:none;padding:var(--s4);isolation:isolate;background:var(--band)}

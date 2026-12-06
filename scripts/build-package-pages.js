@@ -536,7 +536,7 @@ console.log(`Built ${P.length} package pages.`);
     if (a < 0 || b < 0) throw new Error(`app.js changed: can't find "${from}" … "${to}" for the pre-rendered cards`);
     return app.slice(a, b); };
   const code = between('const slug=x=>', '// Traveller types') + between('const card=(', 'const fill=');
-  const C = Function(code + 'return {card,groups,first,nightsOf};')();
+  const C = Function(code + 'return {card,featCard,groups,first,nightsOf};')();
   // Same rules as app.js: expired supplier offers are hidden; the full list shows India first.
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const live = P.filter(x => !(x.u && x.u < today));
@@ -568,7 +568,7 @@ console.log(`Built ${P.length} package pages.`);
     return want.length ? pool.filter(x => want.includes(x.grp || x.n)).sort((a, b) => want.indexOf(a.grp || a.n) - want.indexOf(b.grp || b.n)) : pool; };
   pick('intl', tag[4]);
   const feat = pick('in', tag[3]);
-  put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-t="d" data-featured-d="[^"]*" data-featured-i="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, html(C.groups(feat).slice(0, +tag[2] || 6)));
+  put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-t="d" data-featured-d="[^"]*" data-featured-i="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, C.groups(feat).slice(0, +tag[2] || 6).map(g => C.featCard(g, C.first(g))).join(''));
   console.log(`Pre-rendered ${all.length} package cards in packages.html and ${Math.min(+tag[2] || 6, C.groups(feat).length)} in index.html.`);
 
   // Hub and theme pages list live packages only; theme pages use app.js's traveller types (TYPES).
