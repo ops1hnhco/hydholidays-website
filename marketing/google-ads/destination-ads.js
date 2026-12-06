@@ -29,9 +29,9 @@ const ADS = [
       '6 nights in hotels with breakfast, Chandigarh pickup and sightseeing by private vehicle.',
       'Snow season Dec to Feb. Flights from Hyderabad quoted separately. Get a free quote.', KPHB] },
   { group: 'Kerala', url: '/kerala-tour-package.html', path: ['kerala', 'from-hyderabad'],
-    headlines: ['Kerala Tour from Hyderabad', 'Kerala 5N/6D from ₹15,400', 'Munnar, Thekkady & Alleppey',
-      'Alleppey Houseboat Night', 'Munnar Tea Gardens', 'Best Season: Sept to March', 'Kerala Package from ₹15,400', ...COMMON],
-    descriptions: ['Munnar tea gardens, Thekkady spices and a night on an Alleppey houseboat. From ₹15,400.',
+    headlines: ['Kerala Tour from Hyderabad', 'Kerala 5N/6D from ₹15,725', 'Munnar, Thekkady & Alleppey',
+      'Alleppey Houseboat Night', 'Munnar Tea Gardens', 'Best Season: Sept to March', 'Kerala Package from ₹15,725', ...COMMON],
+    descriptions: ['Munnar tea gardens, Thekkady spices and a night on an Alleppey houseboat. From ₹15,725.',
       '5 nights with breakfast, Kochi airport transfers and sightseeing by private vehicle.',
       'Best season Sept to March. Flights from Hyderabad quoted separately. Get a free quote.', KPHB] },
 ];

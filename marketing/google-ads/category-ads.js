@@ -16,18 +16,18 @@ const TERMS = 'Per person on twin sharing. Flights from Hyderabad quoted separat
 
 const DOMESTIC = {
   campaign: 'Search | Domestic packages', path: ['packages', 'india'],
-  headlines: ['Domestic Packages from ₹9,600', 'India Tours from Hyderabad', 'Holiday Packages from ₹9,600',
-    'Shimla Manali from ₹9,600', 'Goa 3N/4D from ₹13,900', 'Kerala 5N/6D from ₹15,400', 'Kashmir 6N/7D from ₹16,900',
+  headlines: ['Domestic Packages from ₹7,055', 'India Tours from Hyderabad', 'Holiday Packages from ₹7,055',
+    'Shimla Manali from ₹9,600', 'Goa 4N/5D from ₹10,160', 'Kerala 5N/6D from ₹15,725', 'Kashmir 6N/7D from ₹16,900',
     'Hotels & Breakfast Included', 'Airport Transfers Included', 'Andaman Trips from Hyderabad', ...COMMON],
-  descriptions: ['Domestic holiday packages from Hyderabad, starting at ₹9,600 per person.',
+  descriptions: ['Domestic holiday packages from Hyderabad, starting at ₹7,055 per person.',
     'Shimla Manali, Goa, Kerala, Kashmir, Andaman: hotels, breakfast and sightseeing arranged.', TERMS, KPHB],
 };
 const INTERNATIONAL = {
   campaign: 'Search | International packages', path: ['packages', 'international'],
-  headlines: ['Intl. Packages from ₹15,900', 'Foreign Tours from Hyderabad', 'Holiday Abroad from ₹15,900',
+  headlines: ['Intl. Packages from ₹15,000', 'Foreign Tours from Hyderabad', 'Holiday Abroad from ₹15,000',
     'Thailand 5N/6D from ₹15,900', 'Bali Pool Villa from ₹33,499', 'Bali Honeymoon Pool Villa', 'Thailand & Bali Holidays',
     'Hotels & Breakfast Included', 'Airport Transfers Included', 'Singapore 4N/5D from ₹47,499', ...COMMON],
-  descriptions: ['International holiday packages from Hyderabad, starting at ₹15,900 per person.',
+  descriptions: ['International holiday packages from Hyderabad, starting at ₹15,000 per person.',
     'Thailand, Bali and Singapore: hotels, breakfast and sightseeing arranged.', TERMS, KPHB],
 };
 
@@ -35,11 +35,11 @@ const INTERNATIONAL = {
 const TRAVEL_AGENT = {
   campaign: 'Search | Travel agent Hyderabad', path: ['travel-agent', 'kphb'],
   headlines: ['Travel Agent in KPHB', 'Travel Agents in Hyderabad', 'Tours & Travels in Kukatpally',
-    'Travel Agency Near KPHB', 'Holiday Packages from ₹9,600', 'Domestic Trips from ₹9,600', 'Foreign Trips from ₹15,900',
+    'Travel Agency Near KPHB', 'Holiday Packages from ₹7,055', 'Domestic Trips from ₹7,055', 'Foreign Trips from ₹15,000',
     'Flights & Hotels Booked', 'Visit Our Kukatpally Office', 'Talk to a Real Person', 'Open 7 Days a Week',
     'Customised to Your Dates', 'Family & Honeymoon Trips', 'Get a Quote on WhatsApp', 'Written Quote Before You Pay'],
   descriptions: ['Your local travel agent in KPHB, Kukatpally: holiday packages, flights and hotels.',
-    'Domestic packages from ₹9,600 and international from ₹15,900 per person. Free quote.',
+    'Domestic packages from ₹7,055 and international from ₹15,000 per person. Free quote.',
     'Hotels, breakfast, transfers and sightseeing arranged. Every trip built around your dates.',
     'Visit us near MedPlus, KPHB 6th Phase, or talk to us on call or WhatsApp, 7 days a week.'],
 };
