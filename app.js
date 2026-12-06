@@ -127,11 +127,14 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
     const l=a.closest('#pkgs')?'home':a.closest('#pkgs-list')?'packages':'related';
     track('select_item',{item_id:a.getAttribute('href').replace('-tour-package.html',''),item_list_name:l,page_path:location.pathname})});
 
-  // Homepage: featured packages in a chosen order
-  const feat=$('#pkgs');
-  if(feat){const want=(feat.dataset.featured||'').split('|').filter(Boolean);
-    const list=want.length?P.filter(x=>want.includes(x.grp||x.n)).sort((a,b)=>want.indexOf(a.grp||a.n)-want.indexOf(b.grp||b.n)):P;
-    fill(feat,list,+feat.dataset.limit||6)}
+  // Homepage: "Popular this season" follows the Domestic / International tab (d or i), each in a chosen order
+  const feat=$('#pkgs'),featAll=$('#pkgs-all');
+  const showFeat=t=>{if(!feat)return;const r=t==='i'?'intl':'in',want=(feat.dataset['featured'+t.toUpperCase()]||'').split('|').filter(Boolean);
+    const pool=P.filter(x=>x.r===r);
+    const list=want.length?pool.filter(x=>want.includes(x.grp||x.n)).sort((a,b)=>want.indexOf(a.grp||a.n)-want.indexOf(b.grp||b.n)):pool;
+    fill(feat,list,+feat.dataset.limit||6);feat.dataset.t=t;
+    if(featAll){featAll.href='packages.html?r='+r;featAll.textContent=t==='i'?'All international packages':'All India packages'}};
+  if(feat&&!$('#qs'))showFeat('d');
 
   // ---- Packages page: filters kept in the URL so Back and shared links keep them ----
   const lst=$('#pkgs-list');
@@ -376,6 +379,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
         const inp=document.createElement('input');inp.type='text';inp.id='qs-to';inp.placeholder='Type a destination';inp.setAttribute('aria-describedby','qs-err');e.target.replaceWith(inp);inp.focus()});
       quick.innerHTML=`<span>Popular:</span>${QUICK[tab].map(d=>`<a href="packages.html?q=${encodeURIComponent(d)}&r=${tab==='d'?'in':'intl'}">${d}</a>`).join('')}`;
       tabs.forEach(b=>{const on=b.dataset.t===tab;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+      if(feat&&feat.dataset.t!==tab)showFeat(tab);
     };
     tabs.forEach((b,i)=>{b.addEventListener('click',()=>{tab=b.dataset.t;render();history.replaceState(null,'',tab==='i'?'?tab=i':location.pathname)});
       b.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();

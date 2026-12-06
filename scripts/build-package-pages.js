@@ -547,12 +547,19 @@ console.log(`Built ${P.length} package pages.`);
     `<details class="pkg-index"><summary>All ${live.length} packages A–Z with starting prices</summary><h3>India</h3><ul>${az('in')}</ul><h3>International</h3><ul>${az('intl')}</ul></details>`);
 
   const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-  const tag = /<div class="pkgs" id="pkgs" data-limit="(\d+)" data-featured="([^"]*)">/.exec(idx);
+  // "Popular this season" opens on the Domestic tab; app.js swaps in the data-featured-i list for International.
+  const featRe = /(<div class="pkgs" id="pkgs" data-limit="(\d+)" data-t="d" data-featured-d="([^"]*)" data-featured-i="([^"]*)">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/;
+  const tag = featRe.exec(idx);
   if (!tag) throw new Error('index.html: featured card container not found');
-  const want = tag[2].split('|').filter(Boolean);
-  const feat = want.length ? live.filter(x => want.includes(x.grp || x.n)).sort((a, b) => want.indexOf(a.grp || a.n) - want.indexOf(b.grp || b.n)) : live;
-  put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-featured="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, html(C.groups(feat).slice(0, +tag[1] || 6)));
-  console.log(`Pre-rendered ${all.length} package cards in packages.html and ${Math.min(+tag[1] || 6, C.groups(feat).length)} in index.html.`);
+  const unesc = s => s.replace(/&amp;/g, '&');
+  const pick = (r, list) => { const want = unesc(list).split('|').filter(Boolean), pool = live.filter(x => x.r === r);
+    const miss = want.filter(w => !pool.some(x => (x.grp || x.n) === w));
+    if (miss.length) throw new Error(`index.html: featured ${r} package(s) not found: ${miss.join(', ')}`);
+    return want.length ? pool.filter(x => want.includes(x.grp || x.n)).sort((a, b) => want.indexOf(a.grp || a.n) - want.indexOf(b.grp || b.n)) : pool; };
+  pick('intl', tag[4]);
+  const feat = pick('in', tag[3]);
+  put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-t="d" data-featured-d="[^"]*" data-featured-i="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, html(C.groups(feat).slice(0, +tag[2] || 6)));
+  console.log(`Pre-rendered ${all.length} package cards in packages.html and ${Math.min(+tag[2] || 6, C.groups(feat).length)} in index.html.`);
 
   // Hub and theme pages list live packages only; theme pages use app.js's traveller types (TYPES).
   const types = /const TYPES=(\{[\s\S]*?\n\s*\});/.exec(app);

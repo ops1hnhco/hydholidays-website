@@ -130,6 +130,25 @@ test.describe('finding a trip', () => {
     await expect(page.getByRole('tab', { name: 'International' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('"Popular this season" follows the Domestic / International tab', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    const badges = () => page.locator('#pkgs .badge').allTextContents();
+    await expect(page.locator('#pkgs .pkg')).toHaveCount(6);
+    expect((await badges()).every(b => b.endsWith('India'))).toBe(true);
+    await expect(page.locator('#pkgs-all')).toHaveAttribute('href', 'packages.html?r=in');
+    await page.getByRole('tab', { name: 'International' }).click();
+    await expect(page.locator('#pkgs .pkg').first().locator('h3')).toHaveText('Thailand');
+    await expect(page.locator('#pkgs .pkg')).toHaveCount(6);
+    expect((await badges()).every(b => b.endsWith('International'))).toBe(true);
+    await expect(page.locator('#pkgs-all')).toHaveAttribute('href', 'packages.html?r=intl');
+    await page.getByRole('tab', { name: 'Domestic' }).click();
+    await expect(page.locator('#pkgs .pkg').first().locator('h3')).toHaveText('Kashmir');
+    // A shared ?tab=i link opens on International packages too
+    await page.goto('/?tab=i');
+    await expect(page.locator('#pkgs .pkg').first().locator('h3')).toHaveText('Thailand');
+  });
+
   test('tabs work with the keyboard', async ({ page }) => {
     await setup(page);
     await page.goto('/');
