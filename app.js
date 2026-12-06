@@ -110,7 +110,7 @@
   const card=(g,k=0,lead=false)=>{const x=g[k],img=imgSrc(x),sc=startCity(x);
     return `<article class="pkg"${g.length>1?` data-grp="${esc(x.grp)}"`:''} data-n="${esc(x.n)}"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${img?`<img src="${img}" alt="" width="800" height="450" ${lead?'fetchpriority="high"':'loading="lazy"'} decoding="async">`:''}<span class="badge">${x.d} · ${x.r==='in'?'India':'International'}</span></a>
 <div class="body"><h3><a href="${slug(x)}">${esc(x.grp||x.n)}</a></h3>${sc?`<p class="where">Starts in ${esc(sc)}${g.length>1?'':` · ${x.d.replace('N/',' nights / ').replace('D',' days')}`}</p>`:''}
-${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${esc(x.grp)}">${g.map((v,j)=>`<button type="button" data-v="${j}" aria-pressed="${j===k}">${v.d}</button>`).join('')}</div>`:''}
+${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${esc(x.grp)}">${g.map((v,j)=>`<button type="button" data-v="${j}" aria-pressed="${j===k}">${v.d} <small>${money(v)}</small></button>`).join('')}</div>`:''}
 <ul class="hl">${x.t.slice(0,4).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
 <div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a><button type="button" class="btn ghost enq-btn" data-enq="${esc(x.n)}">Enquire</button></div></div></div></article>`};
   const groups=list=>{const out=[],seen={};list.forEach(x=>{if(!x.grp)return out.push([x]);if(!seen[x.grp])out.push(seen[x.grp]=[]);seen[x.grp].push(x)});out.forEach(g=>g.sort((a,b)=>nightsOf(a)-nightsOf(b)));return out};
@@ -386,6 +386,12 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   if(qs){
     const DEST={d:['Kashmir','Kerala','Goa','Andaman','Himachal (Shimla & Manali)','Rajasthan','Golden Triangle (Delhi, Agra, Jaipur)','Ladakh','Sikkim & Darjeeling','Uttarakhand (Nainital, Mussoorie)','Meghalaya & Kaziranga','Varanasi & Ayodhya','Madurai, Rameswaram & Kanyakumari','Puri & Konark','Gujarat (Dwarka, Somnath)','Amritsar & Dharamshala','Pondicherry','Ooty','Coorg','Mysore','Kodaikanal','Chikmagalur','Wayanad'],
       i:['Europe','Thailand','Singapore','Bali','Dubai & Abu Dhabi','Vietnam','Turkey']};
+    // Built from the catalogue as well: a package that no listed destination finds is added under its own name,
+    // so a new trip appears in the list without editing it here (the curated order above stays first).
+    {const words=s=>s.toLowerCase().replace(/\(.*?\)/g,' ').split(/[^a-z]+/).filter(w=>w.length>2&&!['and','the','tour','trip','package','packages'].includes(w));
+     const headOf=x=>[x.n,x.grp||'',(x.s||'').replace(/-/g,' '),...x.t].join(' ').toLowerCase();
+     const covers=(d,x)=>words(d).includes('europe')?isType(x,'europe'):words(d).some(w=>new RegExp('(^|[^a-z])'+w).test(headOf(x)));
+     for(const t of ['d','i'])P.filter(x=>x.r===(t==='d'?'in':'intl')).forEach(x=>{const n=x.grp||x.n;if(!DEST[t].some(d=>covers(d,x))&&!DEST[t].includes(n))DEST[t].push(n)})}
     const QUICK={d:['Kashmir','Kerala','Goa','Andaman','Himachal'],i:['Europe','Thailand','Singapore','Bali']};
     const box=$('#qs-fields'),err=$('#qs-err'),quick=$('#quick');
     const tabs=[...$$('[role=tab][data-t]')];

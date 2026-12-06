@@ -87,12 +87,20 @@ test.describe('pages and metadata', () => {
 });
 
 test.describe('finding a trip', () => {
-  test('homepage states the offer and where trips start', async ({ page }) => {
+  test('homepage states the offer and where trips start', async ({ page }, info) => {
     await setup(page);
     await page.goto('/');
     await expect(page.locator('h1')).toHaveText('Tour Packages from Hyderabad');
+    await expect(page.locator('.hero .lead')).toHaveText('India and international trips planned by our team in Hyderabad.');
     await expect(page.locator('.hero .btn')).toHaveCount(1);
-    await expect(page.getByRole('link', { name: 'Explore Packages' })).toBeVisible();
+    if (isMobile(info)) {
+      // Phones: the destination picker replaces the hero button and is on the first screen, above the bottom bar.
+      await expect(page.getByRole('link', { name: 'Explore Packages' })).toBeHidden();
+      const to = await page.locator('#qs-to').boundingBox(), bar = await page.locator('.mbar').boundingBox();
+      expect(to.y + to.height).toBeLessThanOrEqual(bar.y);
+      await expect(page.locator('header .bn-short')).toHaveText('HydHolidays');
+    } else await expect(page.getByRole('link', { name: 'Explore Packages' })).toBeVisible();
+    await expect(page.locator('header .brand')).toHaveAccessibleName(/Hyderabad Holidays Co\./);
     await expect(page.locator('.starts-note')).toContainText('Travel from Hyderabad to the start');
     await expect(page.locator('header .brand img.seal')).toHaveAttribute('src', /seal\.png/);
     await expect(page.locator('header .brand')).toHaveAttribute('href', './');
@@ -176,6 +184,21 @@ test.describe('finding a trip', () => {
     expect(await page.locator('#pkgs-list .pkg h3').allTextContents()).toContain('Kerala');
     await page.goto('/packages.html?q=Somewhere');
     await expect(page.locator('#empty')).toBeVisible();
+  });
+
+  test('package first screen answers where, how long, what it costs and what is included', async ({ page }) => {
+    await setup(page);
+    await page.goto('/kashmir-5n6d-tour-package.html');
+    await expect(page.locator('.pk-where')).toHaveText('Kashmir · 5 nights / 6 days');
+    await expect(page.locator('.facts .f-price')).toContainText('₹16,575');
+    await expect(page.locator('.facts .f-price .basis')).toHaveText('per person, twin sharing');
+    await expect(page.locator('.pk-glance')).toContainText('Price includes:');
+    await page.locator('.pk-glance').getByRole('button', { name: 'Get a quote' }).click();
+    await expect(page.locator('#dq-title')).toHaveText('Kashmir Highlights · 5N/6D');
+    await page.locator('#dq-close').click();
+    // Cards: each duration button shows its starting price
+    await page.goto('/');
+    await expect(page.locator('#pkgs .pkg[data-grp="Kashmir"] .dur button').first()).toHaveText(/^4N\/5D ₹[\d,]+$/);
   });
 
   test('every destination in the homepage lists finds at least one package', async ({ page }, info) => {

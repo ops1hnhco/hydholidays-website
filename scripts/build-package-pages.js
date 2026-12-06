@@ -414,6 +414,10 @@ const nights = d => d.match(/(\d+)N/)[1];
 const card = x => `<article class="pkg"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${imgPath(x) ? `<img src="${imgPath(x)}" alt="" width="800" height="450" loading="lazy" decoding="async">` : ''}<span class="badge">${x.d} · ${x.r === 'in' ? 'India' : 'International'}</span></a><div class="body"><h3><a href="${slug(x)}">${esc(x.n)}</a></h3><p class="where">Starts in ${esc(startCity(x))}</p><ul class="hl">${x.t.slice(0, 4).map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a></div></div></div></article>`;
 // Summary of refund.html for package pages; the policy page stays the full text.
 const CANCEL = [['45 days or more', 'Advance retained, up to 10% of the package price'], ['30–44 days', '25%'], ['15–29 days', '50%'], ['7–14 days', '75%'], ['Less than 7 days or no-show', '100%']];
+// First screen of a package page: whole "Included" items, as many as fit in about 130 characters (a long first item is cut at a word).
+const inclShort = list => { const out = [];
+  for (const i of list.map(s => s.replace(/\.$/, ''))) { if (out.length && [...out, i].join(' · ').length > 130) break; out.push(i); }
+  const s = out.join(' · '); return s.length <= 140 ? s : s.slice(0, s.lastIndexOf(' ', 128)).replace(/[,;:]$/, '') + '…'; };
 const clip = (s, n) => s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n - 1)).replace(/[,;:]$/, '') + '.';
 
 for (const x of P) {
@@ -465,15 +469,21 @@ for (const x of P) {
   const main = `<main id="top">
 <div class="pk-hero" data-view-item="${esc(x.n)}|${file.replace('.html', '')}|${x.d}|${x.p}|${x.cur === '€' ? 'EUR' : 'INR'}">${imgPath(x) ? `<img class="pk-photo" src="${imgPath(x)}" alt="" width="800" height="450" fetchpriority="high" style="background-image:${x.g}">` : `<div class="pk-photo" style="background-image:${x.g}"></div>`}<div class="wrap">
   <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${hub ? `<a href="${hub.file}">${esc(hub.name)}</a> / ` : ''}${esc(x.n)}</div>
-  <h1 style="margin-top:12px">${esc(h1)}</h1>
+  <p class="eyebrow pk-where">${esc(x.grp || x.n)} · ${x.d.replace('N/', ' nights / ').replace('D', ' days')}</p>
+  <h1>${esc(h1)}</h1>
   <p>${esc(intro)}</p>
 </div></div>
 <div class="wrap"><div class="facts">
+  <div class="f-price"><small>From</small><b>${money(x)}</b><span class="basis">${esc(basis(x))}</span></div>
   <div><small>Duration</small><b>${x.d.replace('N/', ' nights / ').replace('D', ' days')}</b></div>
   <div><small>Starts / ends</small><b>${esc(from)}${to && to !== from ? ` → ${esc(to)}` : ''}</b></div>
   <div><small>Stay</small><b>${esc(hotelCategory(e))}</b></div>
   <div><small>Best time</small><b>${esc(e.best.split(/[;.]/)[0])}</b></div>
-  <div><small>From</small><b>${money(x)} <span style="font-weight:400;font-size:13px;color:var(--muted)">${esc(basis(x))}</span></b></div>
+</div>
+<div class="pk-glance">
+  <p><b>Highlights:</b> ${x.t.map(esc).join(' · ')}</p>
+  <p><b>Price includes:</b> ${e.incl ? esc(inclShort(e.incl)) : `${nights(x.d)} nights' hotel stay with breakfast, transfers and sightseeing`} · <a href="#included">Full list</a></p>
+  <button type="button" class="btn" data-enq="${esc(x.n)}">Get a quote</button>
 </div></div>
 <section><div class="wrap pk-body">
   <article class="prose" style="max-width:none">

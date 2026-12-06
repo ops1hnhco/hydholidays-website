@@ -25,7 +25,7 @@ const topIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 const header = current => `<div class="progress" aria-hidden="true"><span></span></div>
 <a class="skip" href="#top">Skip to content</a>
 <header><div class="wrap">
-  <a class="brand" href="./"><img class="seal" src="images/brand/seal.png" alt="" width="48" height="48"><span class="brand-name">Hyderabad Holidays Co. <small>Travel &amp; Holiday Services</small></span><span class="sr-only">, home</span></a>
+  <a class="brand" href="./"><img class="seal" src="images/brand/seal.png" alt="" width="48" height="48"><span class="brand-name"><span class="bn-full">Hyderabad Holidays Co.</span><span class="bn-short" aria-hidden="true">HydHolidays</span> <small>Travel &amp; Holiday Services</small></span><span class="sr-only">, home</span></a>
   <nav id="nav" aria-label="Main"><ul>${NAV.map(([h, t]) => `<li><a href="${h}"${h === current ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}<li class="nav-cta"><a href="contact.html#enquire" data-plan>Plan my trip</a></li></ul></nav>
   <a class="hdr-call" href="tel:+917075040406" aria-label="Call +91 70750 40406">${phoneIcon}</a>
   <button class="menu-btn" type="button" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
