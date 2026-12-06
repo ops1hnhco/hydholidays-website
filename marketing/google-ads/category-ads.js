@@ -47,7 +47,7 @@ const TRAVEL_AGENT = {
 // Every ad group in the campaign gets the same ad, so whichever keyword matches, the ad leads with the category price.
 const ADS = [
   ...['Kerala', 'Kashmir', 'Goa', 'Andaman', 'Himachal', 'General domestic'].map(group => ({ ...DOMESTIC, group })),
-  // Dubai and Vietnam ad groups are paused: those packages were taken off the site on 20 Nov 2026.
+  // Dubai and Vietnam have their own ads in dubai-vietnam-ads.js, landing on their package pages.
   ...['Thailand', 'Bali', 'General international'].map(group => ({ ...INTERNATIONAL, group })),
   { ...TRAVEL_AGENT, group: 'Travel agent' },
 ];
