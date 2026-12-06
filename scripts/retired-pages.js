@@ -8,7 +8,7 @@ const dir = path.resolve(process.argv[2] || 'site');
 const TO = {
   'packages.html': ['visa.html', 'visa-australia.html', 'visa-canada.html', 'visa-malaysia.html', 'visa-schengen.html',
     'visa-singapore.html', 'visa-thailand.html', 'visa-uae.html', 'visa-uk.html', 'visa-usa.html', 'visa-vietnam.html',
-    'dubai-tour-package.html', 'bali-tour-package.html', 'vietnam-tour-package.html'],
+    'bali-tour-package.html'],
   'hotels.html': ['flights-hotels.html'],
   'goa-4n5d-tour-package.html': ['goa-tour-package.html'],
   'blog.html': ['blog/2026-10-31-china-visa-hyderabad-apply-embassy-new-delhi.html',
@@ -28,12 +28,20 @@ const page = to => `<!doctype html>
 </head><body><p>This page has moved. <a href="/${to}">${TEXT[to]}</a>.</p></body></html>
 `;
 
-let n = 0;
-for (const [to, old] of Object.entries(TO)) for (const f of old) {
-  const file = path.join(dir, f);
-  if (fs.existsSync(file)) continue; // never overwrite a real page
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, page(to));
-  n++;
+// Supplier offers taken down after their book-by date (marketing/add-package.js --remove-expired).
+const expired = path.join(__dirname, 'expired-offers.json');
+if (fs.existsSync(expired)) TO['packages.html'].push(...JSON.parse(fs.readFileSync(expired, 'utf8')));
+
+module.exports = { TO }; // also read by scripts/amplify-rules.js
+
+if (require.main === module) {
+  let n = 0;
+  for (const [to, old] of Object.entries(TO)) for (const f of old) {
+    const file = path.join(dir, f);
+    if (fs.existsSync(file)) continue; // never overwrite a real page
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, page(to));
+    n++;
+  }
+  console.log(`Wrote ${n} redirect pages.`);
 }
-console.log(`Wrote ${n} redirect pages.`);

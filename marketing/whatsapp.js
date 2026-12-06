@@ -3,8 +3,10 @@
 // member of our supplier groups. It saves the messages (text and posters) from the groups named in
 // WA_GROUPS. At DIGEST_TIMES Claude reads the new ones, picks out complete holiday and fare offers,
 // and leaves out supplier names, numbers and links. Each offer goes to the owner (WA_OWNER) on WhatsApp
-// with our price: the supplier's price plus MARKUP_PERCENT. When the owner replies "yes <number>",
-// it starts the Daily blog and Daily social post workflows on GitHub with that offer, which publish it.
+// with our price: the supplier's price plus MARKUP_PERCENT. When the owner replies "yes <number>", it starts
+// the Add package workflow on GitHub, which puts the offer on the website's Packages page with its own page
+// and then posts it to social media. An offer without a price ("yes <number> no price") can't be a package, so
+// it starts the Daily blog and Daily social post workflows with it instead.
 //
 // This uses Baileys, an unofficial WhatsApp Web library. WhatsApp's terms do not allow it and the
 // number can be banned, so use a spare number, never +91 70750 40406. Setup: marketing/README.md
@@ -227,7 +229,7 @@ function draftText(d) {
     d.for_owner && `⚠️ ${d.for_owner}`,
     `From: ${d.groups.join(', ') || 'the groups'}`,
   ].filter(Boolean).join('\n')
-    + `\n\nReply *yes ${d.id}* to publish on the blog, Facebook, Instagram, X and YouTube, *yes ${d.id} 24999* for your own price, *yes ${d.id} no price*, or *no ${d.id}*.`;
+    + `\n\nReply *yes ${d.id}* to add it to the website's packages and post it on Facebook, Instagram, X and YouTube, *yes ${d.id} 24999* for your own price, *yes ${d.id} no price*, or *no ${d.id}*.`;
 }
 
 let busy = false;
@@ -292,14 +294,21 @@ async function command(text) {
     return tell(`Skipped offer ${d.id}.`);
   }
   if (/no price/.test(m[3])) d.price = null;
-  else if (/\d/.test(m[3])) d.price = Number(m[3].replace(/\D/g, ''));
+  else if (/\d/.test(m[3])) { d.price = Number(m[3].replace(/\D/g, '')); d.price_basis = 'per person'; } // the owner's own price is per person
+  // The website shows prices per person, so another basis (per couple, per family) needs the owner's price.
+  if (d.price && !PER_PERSON.test(d.price_basis || 'per person')) {
+    return tell(`Offer ${d.id} is priced ${d.price_basis}, but the website shows prices per person. Reply "yes ${d.id} <price per person>", for example "yes ${d.id} ${Math.ceil(d.price / 2 / 100) * 100}" if that is for two.`);
+  }
   const started = await publish(d);
   d.status = 'published';
   saveDb();
-  await tell(`Publishing offer ${d.id}${d.price ? ` at ${rupees(d.price)}` : ''}${PUBLISH_DRY_RUN ? ' (dry run: nothing goes live)' : ''}. ${started}. Posts appear in about 10 minutes; see https://github.com/${REPO}/actions`);
+  await tell(`Publishing offer ${d.id}${d.price ? ` at ${rupees(d.price)}` : ''}${PUBLISH_DRY_RUN ? ' (dry run: nothing goes live)' : ''}. ${started}. ${d.price ? 'The package is on the website in about 5 minutes and posted in about 15' : 'Posts appear in about 10 minutes'}; see https://github.com/${REPO}/actions`);
 }
 
-// Starts the blog and social workflows with the offer. Returns what started; throws if either didn't.
+const PER_PERSON = /\bper (person|adult|pax|head)\b|\bpp\b/i;
+
+// Starts the workflows for the offer: Add package for a priced offer (it posts the package itself when it is on
+// the site), otherwise the blog and social workflows. Returns what started; throws if one didn't.
 async function publish(d) {
   const offer = JSON.stringify({
     kind: d.kind, title: d.title, destination: d.destination, duration: d.duration, travel_dates: d.travel_dates,
@@ -307,7 +316,8 @@ async function publish(d) {
     price: d.price, price_basis: d.price_basis,
   });
   const done = [];
-  for (const [wf, name] of [['daily-blog.yml', 'Blog'], ['social-post.yml', 'Social posts']]) {
+  const flows = d.price ? [['add-package.yml', 'Website package and social posts']] : [['daily-blog.yml', 'Blog'], ['social-post.yml', 'Social posts']];
+  for (const [wf, name] of flows) {
     const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${wf}/dispatches`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${env('GITHUB_TOKEN')}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },

@@ -58,6 +58,7 @@ Researching:
 - Prefer official sources (governments, tourism boards, the attractions themselves) and established news outlets. Use at least two sources when you can.
 - Do not state anything as fact unless a page you read supports it. Leave out what you could not confirm.
 - If a story cannot be confirmed, choose a different one that can.
+- Your tools are limited: about 25 searches and 20 page fetches in all. Spend them on confirming, not on surveying: shortlist two or three candidates from the search results, then open the official source for the most promising one first. Once one story is confirmed, stop searching and write the brief.
 ${NOT_OFFERED_NOTE}
 
 Finish with a brief for the writer:
@@ -72,8 +73,8 @@ const WRITE_SYSTEM = `You write the daily news article for the Hyderabad Holiday
 You get a researched brief. If it is not marked READY, or a fact you need is unconfirmed, set ready to false; nothing will be published. Use only the facts in the brief. Never add prices, offers or claims of your own. Where rules change often, tell readers to check the latest before travelling.
 
 Article:
-- title: at most 70 characters, specific and plain (what changed, for whom). No clickbait, no ALL CAPS.
-- description: at most 155 characters, for search results.
+- title: at most 60 characters (search results cut longer titles), specific and plain (what changed, for whom). No clickbait, no ALL CAPS.
+- description: 140 to 155 characters, for search results.
 - summary: 2 sentences: what happened and what it means for travellers from Hyderabad.
 - sections: 2-4 sections with short headings; 350-600 words in total; plain Indian English; short paragraphs. Bullets only where they help (lists of documents, dates, fees). Do not repeat the summary.
 - what_to_do: 2-4 practical steps for the reader.
@@ -98,7 +99,7 @@ const Article = pages => z.object({
   channel_message: z.string(),
 });
 
-const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
 
 function checkStop(res, step) {
   if (res.stop_reason === 'refusal') throw new Error(`Claude declined the ${step} step: ${res.stop_details?.explanation || 'no reason given'}`);
@@ -118,7 +119,7 @@ ${brief ? `\nThe owner's brief for today, which takes priority: ${brief}\n` : ''
 Choose and research today's article.`,
   }];
   // Web search runs on Anthropic's side; a long search can pause the turn, so resume it.
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
@@ -128,10 +129,12 @@ Choose and research today's article.`,
       system: RESEARCH_SYSTEM,
       tools: [
         {
-          type: 'web_search_20260209', name: 'web_search', max_uses: 20,
+          // Both limits ran out on 3 and 4 December 2026 (20 searches, 10 fetches), so no story could be confirmed.
+          type: 'web_search_20260209', name: 'web_search', max_uses: 25,
           user_location: { type: 'approximate', city: 'Hyderabad', region: 'Telangana', country: 'IN', timezone: 'Asia/Kolkata' },
         },
-        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 10, max_content_tokens: 20000 },
+        // Smaller pages per fetch keep the cost of the extra fetches about the same.
+        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 20, max_content_tokens: 12000 },
       ],
       messages,
     });
@@ -143,7 +146,7 @@ Choose and research today's article.`,
     }
     messages.push({ role: 'assistant', content: res.content });
   }
-  throw new Error('Research step did not finish after 5 continuations');
+  throw new Error('Research step did not finish after 8 continuations');
 }
 
 async function write(client, brief) {
@@ -176,7 +179,7 @@ function shell({ title, description, url, image, ld = [], inBlogDir }) {
     .replace(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`)
     .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(description)}`)
     .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
-    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${image || SITE + 'logo.png'}`)
+    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${image || SITE + 'images/brand/og-default.jpg'}`)
     .replace(/<meta property="og:type" content="website">/, inBlogDir ? '<meta property="og:type" content="article">' : '$&')
     .replace(' aria-current="page"', '')
     .replace('<a href="blog.html">', '<a href="blog.html" aria-current="page">');
@@ -192,10 +195,11 @@ function renderPost(a, date) {
   const body = a.sections.map(s => `<h2>${esc(s.heading)}</h2>${s.paragraphs.map(p => `<p>${esc(p)}</p>`).join('')}${s.bullets.length ? `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}`).join('\n    ');
   const ld = [
     { '@context': 'https://schema.org', '@type': a.category === 'Offers' ? 'Article' : 'NewsArticle', headline: a.title, description: a.description, datePublished: date, dateModified: date, url,
+      image: [SITE + 'images/brand/og-default.jpg'],
       author: { '@type': 'Organization', name: 'Hyderabad Holidays Co.', url: SITE }, publisher: { '@type': 'Organization', name: 'Hyderabad Holidays Co.', logo: { '@type': 'ImageObject', url: SITE + 'logo.png' } } },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Blog', SITE + 'blog.html'], [a.title, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) },
   ];
-  const html = shell({ title: `${a.title} · Hyderabad Holidays Co.`, description: a.description, url, ld, inBlogDir: true }) + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / <a href="blog.html">Blog</a> / ${esc(a.category)}</div><h1>${esc(a.title)}</h1><p>${esc(a.summary)}</p><p class="meta" style="margin-top:14px">${nice(date)} · ${esc(a.category)}</p></div></div>
+  const html = shell({ title: a.title.length + 14 <= 70 ? `${a.title} | Hydholidays` : a.title, description: a.description, url, ld, inBlogDir: true }) + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / <a href="blog.html">Blog</a> / ${esc(a.category)}</div><h1>${esc(a.title)}</h1><p>${esc(a.summary)}</p><p class="meta" style="margin-top:14px">${nice(date)} · ${esc(a.category)}</p></div></div>
 <section><div class="wrap"><article class="prose">
     ${body}
     <h2>What to do</h2><ul class="check">${a.what_to_do.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
@@ -213,8 +217,8 @@ function renderIndex(all) {
   const list = posts.length
     ? `<div class="blog-list">${posts.map(p => `<a class="blog-item" href="${p.file}"><span class="meta">${nice(p.date)} · ${esc(p.category)}</span><h2>${esc(p.title)}</h2><p>${esc(p.description)}</p></a>`).join('')}</div>`
     : '<p class="notice">Our first update is on its way. Check back tomorrow.</p>';
-  const html = shell({ title: 'Travel News for Hyderabad Travellers · Blog · Hyderabad Holidays Co.', description: 'Travel advisories, destination news and holiday ideas for travellers from Hyderabad, checked against official sources.', url: SITE + 'blog.html' })
-    + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / Blog</div><h1>Travel news</h1><p>Travel advisories, destination news and holiday ideas, checked against official sources and explained for travellers from Hyderabad.</p></div></div>
+  const html = shell({ title: 'Travel News & Holiday Ideas | Hyderabad Holidays Co.', description: 'Travel advisories, festival dates and destination news for holidaymakers from Hyderabad, checked against official sources, with practical tips for each trip.', url: SITE + 'blog.html' })
+    + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / Blog</div><h1>Travel news and holiday ideas for travellers from Hyderabad</h1><p>Travel advisories, destination news and holiday ideas, checked against official sources and explained for travellers from Hyderabad.</p></div></div>
 <section><div class="wrap">${list}<div style="max-width:900px">${followCard}</div></div></section>
 ` + FOOT;
   fs.writeFileSync(path.join(ROOT, 'blog.html'), html);
@@ -258,7 +262,11 @@ const summary = [
 console.log(summary);
 if (env('GITHUB_STEP_SUMMARY')) fs.appendFileSync(env('GITHUB_STEP_SUMMARY'), summary);
 
-if (!a.ready) process.exit(1);
+if (!a.ready) {
+  // Shown as the run's annotation, so the reason is visible without opening the log.
+  console.log('::error title=Article held::The research could not confirm a story, so nothing was published. See the research brief in the run summary; re-run with a brief to try another topic.');
+  process.exit(1);
+}
 if (DRY_RUN) process.exit(0);
 
 fs.mkdirSync(BLOG, { recursive: true });

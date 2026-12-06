@@ -1,0 +1,59 @@
+# Weekly checks of the live site (audit phase 5). A failed run emails the repository's notification address.
+#   live:        every sitemap page loads, security headers, 404 and redirect setup, enquiry API CORS
+#                (scripts/check-live.js; plain HTTP, no JavaScript, so no Google Analytics visits)
+#   freshness:   no package page shows a departure that has left or prices past their validity date
+#                (scripts/check-freshness.js)
+#   performance: lab LCP and page weight of 7 page types on an emulated phone, median of 3 (tests/perf.spec.js);
+#                reported in the run summary, warnings only
+# Run it any time from the Actions tab (Run workflow).
+name: Weekly site monitor
+
+on:
+  schedule:
+    - cron: '17 0 * * 1' # Monday 05:47 IST (off the busy full hour)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node scripts/check-live.js https://www.hydholidays.com
+
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: node scripts/check-freshness.js
+
+  performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test perf.spec.js --project=mobile-chrome
+        env:
+          CI: 'true'
+          PERF: '1'
+          BASE_URL: https://www.hydholidays.com

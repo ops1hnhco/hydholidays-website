@@ -9,12 +9,14 @@ frontend:
     build:
       commands:
         - mkdir -p site
-        - cp *.html *.css *.js *.png robots.txt sitemap.xml site/
-        - cp -r images site/
+        - cp *.html *.css *.js *.png *.svg *.ico *.webmanifest robots.txt sitemap.xml site/
+        - cp -r images fonts site/
         - if [ -d blog ]; then cp -r blog site/; fi
         - rm -f site/images/README.txt
         # Old addresses of removed pages (visa guides, some packages and blog posts) redirect to live pages.
         - node scripts/retired-pages.js site
+        # Version hashes on CSS and JS links, so browsers can cache them for a year (headers in customHttp.yml).
+        - node scripts/fingerprint.js site
   artifacts:
     baseDirectory: site
     files:

@@ -1,0 +1,42 @@
+# Response headers for www.hydholidays.com, applied by AWS Amplify Hosting (read from the repository root on each build).
+# Security headers go on every response. Caching:
+#   - HTML: Amplify's default (browsers check for a new version every time).
+#   - CSS and JS: one year. Safe because scripts/fingerprint.js adds a content hash (?v=…) to every link at build time.
+#   - Images and fonts: their file names don't change when they are replaced, so a shorter time.
+# Content-Security-Policy is report-only for now: browsers log what it would block (DevTools console) but block nothing.
+# Once a week of normal use shows no reports, rename the key to Content-Security-Policy to enforce it.
+# Google Analytics with Google signals also calls doubleclick.net and Google's country domains (google.co.in, google.ae, ...):
+# the list covers the countries in the enquiry form; add a domain if the report-only log shows another.
+# The sha256 value allows the Google Analytics snippet in every page's <head>. If that snippet changes, recompute it:
+#   it is the base64 SHA-256 of the text between <script> and </script>.
+customHeaders:
+  - pattern: '**/*'
+    headers:
+      - key: 'Strict-Transport-Security'
+        value: 'max-age=31536000; includeSubDomains'
+      - key: 'X-Content-Type-Options'
+        value: 'nosniff'
+      - key: 'X-Frame-Options'
+        value: 'SAMEORIGIN'
+      - key: 'Referrer-Policy'
+        value: 'strict-origin-when-cross-origin'
+      - key: 'Permissions-Policy'
+        value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+      - key: 'Content-Security-Policy-Report-Only'
+        value: "default-src 'self'; script-src 'self' https://www.googletagmanager.com 'sha256-Whapo89etaw7a8CHgrNjakh7aw4qv528mJvVq1V8Pmk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://*.google.co.in https://*.google.ae https://*.google.com.sa https://*.google.com.qa https://*.google.co.om https://*.google.com.kw https://*.google.com.bh https://*.google.co.uk https://*.google.com.au https://*.google.ca https://*.google.com.sg https://*.google.com.my https://*.google.co.nz https://*.google.de; font-src 'self'; connect-src 'self' https://hydholidays-website.vercel.app https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.g.doubleclick.net https://*.google.com https://*.google.co.in https://*.google.ae https://*.google.com.sa https://*.google.com.qa https://*.google.co.om https://*.google.com.kw https://*.google.com.bh https://*.google.co.uk https://*.google.com.au https://*.google.ca https://*.google.com.sg https://*.google.com.my https://*.google.co.nz https://*.google.de; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+  - pattern: '*.css'
+    headers:
+      - key: 'Cache-Control'
+        value: 'public, max-age=31536000, immutable'
+  - pattern: '*.js'
+    headers:
+      - key: 'Cache-Control'
+        value: 'public, max-age=31536000, immutable'
+  - pattern: 'images/**/*'
+    headers:
+      - key: 'Cache-Control'
+        value: 'public, max-age=604800'
+  - pattern: 'fonts/**/*'
+    headers:
+      - key: 'Cache-Control'
+        value: 'public, max-age=2592000'

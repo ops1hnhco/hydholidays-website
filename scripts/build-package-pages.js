@@ -10,6 +10,8 @@ const SITE = 'https://www.hydholidays.com/';
 
 const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const P = Function('return ' + app.match(/const P=(\[[\s\S]*?\]);/)[1])();
+// Destination hubs and theme pages (scripts/hubs.js); package pages link up to their hub.
+const hubs = require('./hubs');
 // Same optional fields as app.js: s = page name, img = photo in images/ (false = no photo, gradient only).
 const slug = x => (x.s || x.n.toLowerCase()) + '-tour-package.html';
 const imgPath = x => x.img === false ? null : `images/${x.img || x.n.toLowerCase()}.jpg`;
@@ -17,8 +19,11 @@ const photo = x => imgPath(x) ? `url(${imgPath(x)}),` : '';
 // We don't offer visas, flights or travel insurance, so the pages never mention them (checked below).
 const OFF = /\b(e-?visas?|visas?|flights?|insurance|airfares?|airlines?|schengen)\b/i;
 
-// Optional per-package overrides in EXTRA: incl / excl (lists replacing the defaults), dates
-// (departures), indicative (the day-by-day plan is an outline, not the supplier's).
+// Optional per-package overrides in EXTRA: incl / excl (lists replacing the defaults), fullBoard (all meals and
+// porterage included, so they are not listed as extras), dates
+// (departures), indicative (the day-by-day plan is an outline, not the supplier's), meals (the "not included" meals line,
+// for trips that include some lunches or dinners), named may also be the price note itself, mealSummary (the meals column on hub pages), desc (meta description,
+// instead of the generated one), named (priced for the named hotels, so no "lowest hotel category" claim).
 const EUROPE = {
   place: 'Europe',
   best: 'December brings Christmas markets and winter scenery; days are short and cold, so pack warm. January is quieter and often cheaper.',
@@ -39,6 +44,7 @@ const EXTRA = {
     intro: 'Two nights in Srinagar with a shikara ride and a day in Sonamarg, two nights in Pahalgam among its valleys, and a night in Gulmarg before flying home.',
     best: 'March to October for gardens and meadows; December to February for snow in Gulmarg.',
     incl: ['2 nights in Srinagar, 2 in Pahalgam and 1 in Gulmarg in 3-star hotels, with breakfast and dinner', 'One-hour shikara ride on Dal Lake', 'Private car with driver for transfers and sightseeing', 'Pickup and drop at Srinagar airport'],
+    dinner: true,
     excl: ['Gondola tickets, pony rides and local union taxis at Sonamarg, Pahalgam and Gulmarg', 'Entry tickets'],
     days: ['kashmir-srinagar', 'kashmir-sonamarg', 'kashmir-pahalgam', 'kashmir-pahalgam', 'kashmir-gulmarg', 'kashmir'] },
   'Kashmir Getaway': { place: 'Kashmir', title: 'Kashmir tour package from Hyderabad: Srinagar and Pahalgam',
@@ -261,10 +267,10 @@ const EXTRA = {
     dates: '16–23 Dec 2026 from ₹86,499; 10–17 Jan 2027 from ₹91,500 per adult.', incl: europeIncl(7) },
   'Central Europe': { ...EUROPE, title: 'Central Europe tour package from Hyderabad',
     intro: 'Munich, Salzburg, Ljubljana and Budapest in a week: Bavarian beer halls, Mozart’s hometown, Slovenia’s riverside capital and the Danube at Budapest.',
-    dates: '13–19 Jan 2027 from ₹1,02,499; 4–10 Dec 2026 from ₹1,09,000 per adult.', incl: europeIncl(6) },
+    dates: '13–19 Jan 2027 from ₹1,02,499 per adult.', incl: europeIncl(6) },
   'Europe Grand Tour': { ...EUROPE, title: 'Europe grand tour package from Hyderabad: Paris, Zurich to Budapest',
     intro: 'Ten days from Paris through Switzerland, Munich, Salzburg and Ljubljana to Budapest, across six countries.',
-    dates: '10–19 Jan 2027 from ₹1,19,500; 1–10 Dec 2026 from ₹1,26,000 per adult.', incl: europeIncl(9) },
+    dates: '10–19 Jan 2027 from ₹1,19,500 per adult.', incl: europeIncl(9) },
   'Paris Swiss Italy': { ...EUROPE, title: 'Paris, Switzerland and Italy tour package from Hyderabad',
     intro: 'Paris, Zurich, Milan, Venice and Rome in ten days: the classic first trip to Europe, ending with the Vatican and the Colosseum.',
     dates: '10–19 Dec 2026 from ₹1,65,499; 10–19 Jan 2027 from ₹1,67,000 per adult.', incl: europeIncl(9) },
@@ -316,92 +322,194 @@ const EXTRA = {
     best: 'Late November and December, when the Christmas markets are open.',
     dates: 'Sails from Vienna on Mondays, Wednesdays and Saturdays in the Christmas market season. Operated by Europamundo as "Danube Christmas Markets - Superior - MS ARENA"; we confirm open dates, cabin deck and the final price with your quote.',
     incl: ['4 nights in an outside cabin on the MS Arena', 'Full board from dinner on day 1 to breakfast on day 5', 'Arrival transfer to the ship', 'Port taxes', 'Porterage when boarding and leaving the ship'],
-    excl: ['Optional guided tours in Vienna, Budapest and Bratislava'] },
+    excl: ['Optional guided tours in Vienna, Budapest and Bratislava'], fullBoard: true },
+  'Kerala with Varkala': { place: 'Kerala', title: 'Kerala 6N/7D tour package from Hyderabad: Munnar, Alleppey houseboat, Varkala and Kovalam',
+    intro: 'Two nights in the tea hills of Munnar, a night on a private houseboat in the Alleppey backwaters, a night at the Varkala cliffs and two by the sea at Kovalam, with a private car throughout.',
+    best: 'September to March. The June–August monsoon is quieter and greener, good for Ayurveda stays.',
+    incl: ['2 nights in Munnar with breakfast and dinner', '1 night on a private houseboat in Alleppey with breakfast and dinner', '1 night in Varkala and 2 in Kovalam with daily breakfast', 'Private car with driver (for example a Kia Carens) for all transfers and sightseeing', 'Pickup at Kochi airport or railway station, drop at Thiruvananthapuram airport or railway station'],
+    hotels: 'Munnar: Misty Mountain Resort. Varkala: West Bay Marisol. Kovalam: Soma Palmshore. Or similar, subject to availability.',
+    excl: ['Entry tickets, the Poovar boat ride, the Kathakali and Kalaripayattu show, elephant rides and Ayurvedic massage (the Alleppey houseboat and its backwater cruise are included)'],
+    meals: 'Lunch every day, dinner in Varkala and Kovalam, and personal expenses',
+    mealSummary: 'Daily breakfast; dinner in Munnar and on the houseboat',
+    named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Kerala 6N/7D from ₹17,850 per person for 6 travelling together: Munnar, a private Alleppey houseboat, Varkala Cliff and Kovalam, with a private car throughout.',
+    notes: ['The price is per person when 6 travel together, sharing the car and houseboat. Smaller groups pay more per person; your quote gives the price for your group.'],
+    days: ['kerala-munnar', 'kerala-munnar', 'kerala-alleppey', 'kerala-varkala', 'kerala-kovalam2', 'kerala-kovalam', 'kerala-kovalam'] },
+  'Bangkok & Phuket': { place: 'Thailand', title: 'Thailand 6N/7D tour package from Hyderabad: Bangkok and Phuket',
+    intro: 'Two nights in Bangkok with a day at Safari World and Marine Park, then four in Phuket with a private city tour and a speedboat day to the Phi Phi Islands. Airport transfers are private.',
+    best: 'November to April, the dry season on the Andaman coast. May to October brings rain and rougher seas for island trips.',
+    incl: ['6 nights with daily breakfast: 2 in Bangkok, 4 in Phuket', 'Private airport transfers in Bangkok and Phuket', 'Safari World and Marine Park with admission and lunch (shared tour)', 'Private Phuket city tour', 'Phi Phi Islands by speedboat with lunch (shared tour)'],
+    hotels: 'Bangkok: Ambassador Hotel. Phuket: The Charm Resort. Or similar, subject to availability.',
+    excl: ['Travel from Bangkok to Phuket on day 3: you book and pay for it yourself (the private transfers at both ends are included)', 'Entry requirements for Thailand and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Phi Phi national park fees, paid locally', 'Supplements for festive dates'],
+    meals: 'Meals other than daily breakfast and the two tour lunches, and personal expenses',
+    named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Thailand 6N/7D from ₹37,500 per person, twin sharing: 2 nights in Bangkok with Safari World, 4 in Phuket with a city tour and the Phi Phi Islands.' },
+  Turkey: { title: 'Turkey 10N/11D tour package from Hyderabad: Istanbul, Antalya, Pamukkale and Cappadocia',
+    intro: 'Istanbul and the Bosphorus, the old harbour of Antalya, the white terraces of Pamukkale and the valleys of Cappadocia, on shared guided tours by air-conditioned coach with an English-speaking guide.',
+    best: 'April to June and September to October for mild weather. July and August are hot on the coast, and winters are cold in Cappadocia.',
+    incl: ['10 nights with daily breakfast: 5 in Istanbul, 3 in Antalya, 2 in Cappadocia', '3 local lunches on the Antalya, Pamukkale and North Cappadocia tours', 'Airport transfers as listed in the itinerary', 'Shared guided tours by air-conditioned coach with an English-speaking guide, with the listed entrance fees', 'Hotel and city taxes'],
+    hotels: 'Istanbul: Feronya Hotel Taksim. Antalya: Mediterra Art. Cappadocia: Antique House Hotel. Or similar, subject to availability.',
+    excl: ['Travel between cities on days 4, 7 and 9 (Istanbul to Antalya, Antalya to Cappadocia, Cappadocia to Istanbul): you book and pay for these yourself; the airport transfers listed in the itinerary are included', 'Entry requirements for Turkey and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Sunrise balloon ride in Cappadocia (about €200 per person, weather permitting) and other optional tours', 'Drinks'],
+    meals: 'Meals other than daily breakfast and the 3 local lunches, and personal expenses',
+    notes: ['A headscarf is needed for mosque visits.'],
+    named: true, dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Turkey 10N/11D from €935 per adult, twin sharing, land only: Istanbul, Antalya, Pamukkale and Cappadocia on shared guided tours, with breakfast daily.' },
+  Vietnam: { title: 'Vietnam 8N/9D tour package from Hyderabad: Hanoi, Ha Long Bay, Hoi An, Phu Quoc and Ho Chi Minh City',
+    intro: 'Hanoi and a day cruise on Ha Long Bay, Hoi An and the Golden Bridge at Ba Na Hills from Da Nang, three nights on Phu Quoc island, and a last night in Ho Chi Minh City, with private airport transfers and shared tours.',
+    best: 'February to April suits the whole route. Phu Quoc is driest from November to April; Da Nang and Hoi An have their rainy season from September to December.',
+    incl: ['8 nights in standard rooms with daily breakfast: 2 in Hanoi, 2 in Da Nang, 3 in Phu Quoc, 1 in Ho Chi Minh City', 'Private airport transfers (driver only)', 'Tours and entrance tickets as listed in the itinerary, with an English-speaking guide on tours', '2 lunches: an Indian set lunch on the Ha Long Bay cruise and a local buffet lunch in Phu Quoc', 'Vinpearl Safari and VinWonders combo ticket with transfers', 'Water bottle on tour days'],
+    hotels: 'Standard rooms, double or triple sharing, in hotels confirmed in your written quote.',
+    excl: ['Travel between cities on days 3, 5 and 8 (Hanoi to Da Nang, Da Nang to Phu Quoc, Phu Quoc to Ho Chi Minh City): you book and pay for these yourself; the private airport transfers are included', 'Entry requirements for Vietnam and any related fees: you arrange these yourself', 'Personal travel cover: you arrange this yourself', 'Lunch and some attractions at Ba Na Hills', 'Early check-in, late check-out and single room supplement', 'Christmas and New Year surcharges and gala dinners', 'Drinks'],
+    meals: 'Meals other than daily breakfast and the 2 tour lunches, and personal expenses',
+    notes: ['The price is per adult when 4 travel together, sharing double or triple standard rooms. Smaller groups pay more per person; your quote gives the price for your group.', 'Children under 3 travel free; children aged 3 to 8 pay 75% of the adult price; from 9 they pay the adult price.'],
+    named: 'the starting land price for standard rooms', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Vietnam 8N/9D from ₹32,000 per adult for 4 travelling together: Hanoi, a Ha Long Bay cruise, Hoi An, Ba Na Hills, Phu Quoc and Ho Chi Minh City.' },
+  'Bali Beach Break': { place: 'Bali', title: 'Bali 3N/4D tour package from Hyderabad: Kuta or Legian beach break',
+    intro: 'Three nights in the beach resort areas of Kuta or Legian, with a day of water sports, Uluwatu Temple and the Kecak fire dance, and a day inland at Tegenungan Waterfall, the Tegallalang rice terraces and Kintamani, by private car with an English-speaking driver.',
+    best: 'April to October, the dry season.',
+    incl: ['3 nights in a 3-star hotel in Kuta or Legian with daily breakfast', 'Private airport transfers, with a welcome kit on arrival', 'Private car with an English-speaking driver on days 2 and 3, up to 12 hours a day', 'Water sports at Tanjung Benoa: one round each of parasailing, banana boat and jet ski', 'Uluwatu Temple and Kecak dance entry', 'Water bottles'],
+    hotels: '3-star: Zia Hotel Kuta. 4-star on request: Solia Legian Bali or Risata Bali Resort & Spa, Kuta. Or similar, subject to availability.',
+    excl: ['Entry requirements for Indonesia, including the Bali tourist levy: you arrange and pay these yourself', 'Personal travel cover: you arrange this yourself', 'Entry fees at Tegenungan Waterfall, Tegallalang and Kintamani', 'Swing rides at the jungle swing park', 'Laundry and mini-bar'],
+    notes: ['4-star hotels are available on request at a higher price; your quote gives it.'],
+    named: 'the starting land price with the 3-star hotel', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Bali 3N/4D from ₹15,000 per person, twin sharing: Kuta or Legian, water sports, Uluwatu and the Kecak dance, Ubud rice terraces, private car with driver.' },
+  'Dubai & Abu Dhabi': { place: 'Dubai', title: 'Dubai 5N/6D tour package from Hyderabad: Dubai with an Abu Dhabi day trip',
+    intro: 'Five nights in Dubai: a dhow cruise dinner on Dubai Creek, a city tour with the Dubai Mall, the Fountain show and the Address Sky Views glass slide, an evening desert safari, a guided day in Abu Dhabi, and Miracle Garden and Global Village.',
+    best: 'November to March, when it is cool enough for the desert and outdoor sights. Miracle Garden and Global Village open only in the cooler months, roughly October or November to April or May.',
+    incl: ['5 nights in a 3-star hotel in Dubai, with breakfast daily from the second morning', 'Return airport transfers in Dubai', 'Dhow cruise with dinner at Al Seef, Dubai Creek', 'Dubai city tour, the Dubai Mall and the Dubai Fountain show', 'Address Sky Views observation deck, with the glass slide', 'Desert safari with BBQ dinner and live shows', 'Guided Abu Dhabi day tour: BAPS Hindu Mandir and a photo stop outside Ferrari World', 'Dubai Miracle Garden and Global Village entry tickets'],
+    hotels: 'A 3-star hotel in Dubai, named in your written quote.',
+    excl: ['Entry requirements for the UAE and any related fees: you arrange these yourself', 'Dubai tourism fee, paid at the hotel per room per night', 'Ferrari World rides'],
+    meals: 'Meals other than daily breakfast and the 2 dinners (dhow cruise and desert safari), and personal expenses',
+    mealSummary: 'Daily breakfast; dinner on the dhow cruise and the desert safari',
+    notes: ['Miracle Garden and Global Village are open only in the cooler months, roughly October or November to April or May. At other times we offer another visit in their place.', 'The day order is a guide; the final order is confirmed in your written quote.'],
+    named: 'the starting land price with a 3-star hotel', dates: 'Any date you choose, subject to hotel, transport and tour availability. We confirm the itinerary and the price for your dates in your written quote.',
+    desc: 'Dubai 5N/6D from ₹35,000 per person, twin sharing: dhow cruise dinner, city tour and Dubai Mall, desert safari, an Abu Dhabi day trip and Global Village.' },
 };
+// Packages added from approved supplier offers (marketing/add-package.js) keep their copy in a JSON file.
+const offersFile = path.join(__dirname, 'package-offers.json');
+if (fs.existsSync(offersFile)) Object.assign(EXTRA, JSON.parse(fs.readFileSync(offersFile, 'utf8')));
 
 const tpl = fs.readFileSync(path.join(root, 'packages.html'), 'utf8');
 const head = tpl.slice(0, tpl.indexOf('<main id="top">'));
-const foot = tpl.slice(tpl.indexOf('</main>'));
+const foot = tpl.slice(tpl.indexOf('</main>') + '</main>'.length);
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const ld = o => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
 const money = x => (x.cur || '₹') + x.p;
+const basis = x => x.b || (x.cur === '€' ? 'per person, twin sharing, land only' : 'per person, twin sharing');
+// Where the tour starts and ends, read from the first and last day of the itinerary.
+const startCity = x => { const m = /^Arrive (?:in )?([^,:;]+)/.exec(x.i[0] || ''); return m ? m[1].replace(/\s+and\s+[a-z].*$/, '').trim() : ''; };
+const endCity = x => {
+  const m = /(?:drop at|drive (?:down |back )?to|departure from|ends in|disembark in|return to|then drive to)\s+(?:the\s+)?([A-Z][A-Za-z]+(?:\s(?:or\s)?[A-Z][A-Za-z]+)*)/i.exec(x.i[x.i.length - 1] || '');
+  const c = m ? m[1].replace(/(?:^|\s+)(?:airport|railway|station|after|via)\b.*$/i, '').replace(/\s+or\s+.*$/, '').trim() : '';
+  return !c || /^(the|airport)$/i.test(c) ? startCity(x) : c;
+};
+const hotelCategory = e => { const t = [...(e.incl || []), e.hotels || ''].join(' '); const m = /(\d)-star(?: deluxe)?/i.exec(t); return m ? m[0].replace(/^./, c => c.toUpperCase()) + ' hotels' : /cabin/i.test(t) ? 'Outside cabin on the ship' : 'Named in your written quote'; };
+// Blog posts that mention this destination, linked from the package page (and the package from the post's own links).
+const posts = fs.existsSync(path.join(root, 'blog', 'posts.json')) ? JSON.parse(fs.readFileSync(path.join(root, 'blog', 'posts.json'), 'utf8')) : [];
+const guidesFor = (x, place) => { const words = [place, ...(x.t || [])].map(w => w.toLowerCase()).filter(w => w.length > 3 && !/escorted|coach|tour|board|cruise|ferries|houseboat/.test(w));
+  return posts.filter(p => words.some(w => (p.title + ' ' + (p.topic || '')).toLowerCase().includes(w))).slice(0, 3); };
+const nice = d => new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 const nights = d => d.match(/(\d+)N/)[1];
 
-const card = x => `<a class="pkg pkg-link" href="${slug(x)}"><div class="art" style="background-image:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.55)),${photo(x)}${x.g}"><span class="code">${x.c}</span><span>${x.d} · ${x.r === 'in' ? 'India' : 'International'}</span></div><div class="body"><h3>${x.n}</h3><div class="foot"><div class="price"><small>from, per person</small><b>${money(x)}</b></div><span class="more">View trip →</span></div></div></a>`;
+const card = x => `<article class="pkg"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${imgPath(x) ? `<img src="${imgPath(x)}" alt="" width="800" height="450" loading="lazy" decoding="async">` : ''}<span class="badge">${x.d} · ${x.r === 'in' ? 'India' : 'International'}</span></a><div class="body"><h3><a href="${slug(x)}">${esc(x.n)}</a></h3><p class="where">Starts in ${esc(startCity(x))}</p><ul class="hl">${x.t.slice(0, 4).map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a></div></div></div></article>`;
+// Summary of refund.html for package pages; the policy page stays the full text.
+const CANCEL = [['45 days or more', 'Advance retained, up to 10% of the package price'], ['30–44 days', '25%'], ['15–29 days', '50%'], ['7–14 days', '75%'], ['Less than 7 days or no-show', '100%']];
+const clip = (s, n) => s.length <= n ? s : s.slice(0, s.lastIndexOf(' ', n - 1)).replace(/[,;:]$/, '') + '.';
 
 for (const x of P) {
   const e = EXTRA[x.n];
   if (!e) throw new Error('Add EXTRA copy for ' + x.n);
   const file = slug(x), url = SITE + file, intl = x.r === 'intl';
-  const title = `${e.title.replace(/^./, c => c.toUpperCase())} · ${x.d} from ${money(x)}`;
+  const place = e.place || x.n, from = startCity(x), to = endCity(x);
+  const h1 = e.title.replace(/^./, c => c.toUpperCase());
+  // Browser title: name, duration, starting price and brand, shortened step by step to stay near 65 characters.
+  const base = `${x.n} ${x.d} Tour Package from ${money(x)}`;
+  const title = [`${base} | Hyderabad Holidays Co.`, `${x.n} ${x.d} Tour from ${money(x)} | Hyderabad Holidays Co.`, `${x.n} ${x.d} Tour from ${money(x)} | Hydholidays`, `${x.n} ${x.d} from ${money(x)} | Hydholidays`]
+    .find(t => t.length <= 65) || `${x.n} ${x.d} from ${money(x)}`;
   const intro = e.intro;
-  const desc = `${x.d} ${x.n} package from Hyderabad from ${money(x)} per person: ${x.i.slice(0, 3).join(', ').toLowerCase()} and more. Day-by-day itinerary, hotels in writing.`;
-  const place = e.place || x.n;
+  const desc = e.desc || clip(`${x.d} ${x.n} from ${money(x)} ${basis(x)}. Starts in ${from}${to && to !== from ? `, ends in ${to}` : ''}. ${x.t.slice(0, 4).join(', ')}. Day-by-day itinerary and a written quote from our Hyderabad team.`, 158);
+  const travelNote = `Travel from Hyderabad to ${from}${to && to !== from ? ` and back from ${to}` : ' and back'}`;
   const faqs = [
-    [`How much does a ${x.n} trip from Hyderabad cost?`, e.slabs ? `The per-person price depends on group size: ${(e.cur || '₹') + e.slabs[0][1]} each for ${e.slabs[0][0]} travellers, down to ${money(x)} each for a group of ${e.slabs[e.slabs.length - 1][0]} or more. We send a written quote before you pay.` : `This ${x.d} package starts at ${money(x)} per person on twin sharing. The final price depends on your dates and hotel category; we send a written quote before you pay.`],
+    [`How much does a ${x.n} trip from Hyderabad cost?`, e.slabs ? `The per-person price depends on group size: ${(e.cur || '₹') + e.slabs[0][1]} each for ${e.slabs[0][0]} travellers, down to ${money(x)} each for a group of ${e.slabs[e.slabs.length - 1][0]} or more. Travel from Hyderabad to ${from} is not included. We send a written quote before you pay.` : `This ${x.d} package starts at ${money(x)} ${basis(x)}. Travel from Hyderabad to ${from} is not included. The final price depends on your dates and hotel category; we send a written quote before you pay.`],
+    [`Where does the ${x.n} tour start and end?`, `It starts in ${from}${to && to !== from ? ` and ends in ${to}` : ' and ends there too'}. You make your own way from Hyderabad to ${from}; we can time pickups to your arrival.`],
     [`What is the best time to visit ${place}?`, e.best],
     ['Can I change the itinerary?', 'Yes. You can add or drop nights, upgrade hotels, or travel as a private family or group departure. Tell us your dates and we rebuild the plan.'],
   ];
-  const related = P.filter(o => o !== x && o.r === x.r).slice(0, 3);
+  const related = P.filter(o => o !== x && o.r === x.r && (o.grp || o.n) !== (x.grp || x.n)).slice(0, 3);
+  const siblings = x.grp ? P.filter(o => o.grp === x.grp && o !== x) : [];
+  const guides = guidesFor(x, place);
+  const hub = hubs.hubFor(x);
 
   let h = head
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)} · Hyderabad Holidays Co.</title>`)
+    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
     .replace(/(<meta name="description" content=")[^"]*/, `$1${esc(desc)}`)
     .replace(/(<link rel="canonical" href=")[^"]*/, `$1${url}`)
     .replace(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`)
     .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(desc)}`)
     .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
-    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${SITE}${imgPath(x) || 'logo.png'}`)
-    .replace('<meta name="twitter:card" content="summary">', '<meta name="twitter:card" content="summary_large_image">');
+    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${SITE}${imgPath(x) || 'images/brand/og-default.jpg'}`);
   h = h.replace('</head>', [
     ld({ '@context': 'https://schema.org', '@type': 'TouristTrip', name: `${x.n} ${x.d} tour package from Hyderabad`, description: intro, url,
-      image: SITE + (imgPath(x) || 'logo.png'), touristType: ['Families', 'Couples', 'Groups'],
+      image: SITE + (imgPath(x) || 'images/brand/og-default.jpg'), touristType: ['Families', 'Couples', 'Groups'],
       itinerary: { '@type': 'ItemList', itemListElement: x.i.map((d, i) => ({ '@type': 'ListItem', position: i + 1, name: `Day ${i + 1}: ${d}` })) },
-      offers: { '@type': 'Offer', price: x.p.replace(/,/g, ''), priceCurrency: x.cur === '€' ? 'EUR' : 'INR', url, availability: 'https://schema.org/InStock' },
-      provider: { '@type': 'TravelAgency', name: 'Hyderabad Holidays Co.', url: SITE, telephone: '+91-70750-40406' } }),
+      offers: { '@type': 'Offer', price: x.p.replace(/,/g, ''), priceCurrency: x.cur === '€' ? 'EUR' : 'INR', url, availability: 'https://schema.org/InStock', description: `Starting price ${basis(x)}`,
+        priceSpecification: { '@type': 'UnitPriceSpecification', price: x.p.replace(/,/g, ''), priceCurrency: x.cur === '€' ? 'EUR' : 'INR', name: `Starting price ${basis(x)}` },
+        ...(x.u ? { priceValidUntil: x.u } : {}) }, // u: a supplier offer's book-by date
+      // @id ties this to the agency described on the homepage and contact page
+      provider: { '@type': 'TravelAgency', '@id': SITE + '#agency', name: 'Hyderabad Holidays Co.', url: SITE, telephone: '+91-70750-40406' } }),
     ld({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }),
-    ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Packages', SITE + 'packages.html'], [x.n, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }),
+    ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Packages', SITE + 'packages.html'], ...(hub ? [[hub.name, SITE + hub.file]] : []), [x.n, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) }),
   ].join('\n') + '\n</head>');
 
-  const wa = 'https://wa.me/917075040406?text=' + encodeURIComponent(`Hello Hyderabad Holidays Co., I'm interested in the ${x.n} ${x.d} package (from ${money(x)} pp).`);
+  const wa = 'https://wa.me/917075040406?text=' + encodeURIComponent(`Hello Hyderabad Holidays Co., I'm interested in the ${x.n} ${x.d} package (from ${money(x)} ${basis(x)}).`);
   const main = `<main id="top">
-<div class="pagehead pk-head"><div class="wrap">
-  <div>
-    <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${x.n}</div>
-    <span class="eyebrow" style="display:block;margin-top:14px">${x.d} · ${intl ? 'International' : 'India'} · from Hyderabad</span>
-    <h1>${esc(e.title.replace(/^./, c => c.toUpperCase()))}</h1>
-    <p>${esc(intro)}</p>
-    <div class="pk-price"><div><small>from, per person</small><b>${money(x)}</b></div><ul class="pk-tags">${x.t.map(t => `<li>${t}</li>`).join('')}</ul></div>
-    <div class="ctas" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:22px"><button type="button" class="btn" data-enq="${x.n}">Get a free quote</button><a class="btn wa-go" href="${wa}" target="_blank" rel="noopener">WhatsApp us</a></div>
-  </div>
-  <div class="pk-img" style="background-image:${photo(x)}${x.g}" role="img" aria-label="${x.n}"></div>
+<div class="pk-hero" data-view-item="${esc(x.n)}|${file.replace('.html', '')}|${x.d}|${x.p}|${x.cur === '€' ? 'EUR' : 'INR'}">${imgPath(x) ? `<img class="pk-photo" src="${imgPath(x)}" alt="" width="800" height="450" fetchpriority="high" style="background-image:${x.g}">` : `<div class="pk-photo" style="background-image:${x.g}"></div>`}<div class="wrap">
+  <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${hub ? `<a href="${hub.file}">${esc(hub.name)}</a> / ` : ''}${esc(x.n)}</div>
+  <h1 style="margin-top:12px">${esc(h1)}</h1>
+  <p>${esc(intro)}</p>
 </div></div>
-<section style="padding-block:40px 0"><div class="wrap">
-  <div class="vfacts"><div class="vf"><small>Duration</small><b>${x.d.replace('N/', ' nights / ').replace('D', ' days')}</b></div><div class="vf"><small>Starting price</small><b>${money(x)} per person</b></div><div class="vf"><small>Best time</small><b>${esc(e.best.split(/[;.]/)[0])}</b></div></div>
-</div></section>
-<section><div class="wrap legal-wrap pk-body">
+<div class="wrap"><div class="facts">
+  <div><small>Duration</small><b>${x.d.replace('N/', ' nights / ').replace('D', ' days')}</b></div>
+  <div><small>Starts / ends</small><b>${esc(from)}${to && to !== from ? ` → ${esc(to)}` : ''}</b></div>
+  <div><small>Stay</small><b>${esc(hotelCategory(e))}</b></div>
+  <div><small>Best time</small><b>${esc(e.best.split(/[;.]/)[0])}</b></div>
+  <div><small>From</small><b>${money(x)} <span style="font-weight:400;font-size:13px;color:var(--muted)">${esc(basis(x))}</span></b></div>
+</div></div>
+<section><div class="wrap pk-body">
   <article class="prose" style="max-width:none">
+    <nav class="pk-nav" aria-label="On this page"><a href="#itinerary">Itinerary</a><a href="#price">Price</a><a href="#included">What's included</a><a href="#dates">Dates and season</a><a href="#cancellation">Cancellation</a><a href="#faq">FAQs</a></nav>
     <h2 id="itinerary" style="margin-top:0">Day-by-day itinerary</h2>
     ${e.indicative ? '<p style="color:var(--muted);margin:-4px 0 16px">An outline of the route. The exact day-by-day plan and hotel names are confirmed in your written quote.</p>' : ''}
-    <ol class="pk-days${e.days ? ' pk-days-img' : ''}">${x.i.map((d, i) => `<li>${e.days && e.days[i] && fs.existsSync(path.join(root, 'images', e.days[i] + '.jpg')) ? `<img src="images/${e.days[i]}.jpg" alt="${esc(d)}" width="800" height="450" loading="lazy">` : ''}<b>Day ${i + 1}</b><span>${esc(d)}</span></li>`).join('')}</ol>
-    ${e.slabs ? `<h2>Price by group size</h2><table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td>₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}${e.hotels ? `<h2>Hotels</h2><p>${esc(e.hotels)}</p>` : ''}<h2>What's included</h2>
+    <ol class="pk-days${e.days ? ' pk-days-img' : ''}">${x.i.map((d, i) => `<li>${e.days && e.days[i] && e.days[i] !== e.days[i - 1] && fs.existsSync(path.join(root, 'images', e.days[i] + '.jpg')) ? `<img src="images/${e.days[i]}.jpg" alt="${esc(d)}" width="800" height="450" loading="lazy" decoding="async">` : ''}<b>Day ${i + 1}</b><span>${esc(d)}</span></li>`).join('')}</ol>
+    <h2 id="price">Price and what it's based on</h2>
+    <p><b>${money(x)} ${esc(basis(x))}</b>, ${typeof e.named === 'string' ? esc(e.named) : e.named ? 'the starting land price for the hotels named below or similar' : 'the starting price for the lowest hotel category and season'}. ${x.cur === '€' ? 'Euro prices are for the land tour only; the rupee amount is set at the exchange rate on your quote. ' : ''}Prices change with travel dates and hotel availability, and the final price is the one on your written quote.</p>
+    ${e.slabs ? `<table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td class="num">₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${siblings.length ? `<p>Other durations: ${siblings.map(o => `<a href="${slug(o)}">${esc(o.n)} · ${o.d} from ${money(o)}</a>`).join(' · ')}</p>` : ''}
+    ${hub ? `<p><a href="${hub.file}">Compare all ${esc(hub.name)} packages from Hyderabad</a></p>` : ''}
+    ${e.hotels ? `<h3>Hotels</h3><p>${esc(e.hotels)}</p>` : ''}
+    <h2 id="included">What's included</h2>
     <div class="two">
       <div class="card"><h3 style="margin-top:0">Included</h3><ul class="check">${e.incl ? e.incl.map(i => `<li>${esc(i)}</li>`).join('') : `<li>${nights(x.d)} nights' hotel stay on twin sharing with daily breakfast</li><li>Airport transfers and sightseeing by private vehicle</li><li>Entry tickets listed in the itinerary</li>`}</ul></div>
-      <div class="card"><h3 style="margin-top:0">Not included</h3><ul>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses</li><li>Optional activities, tips and porterage</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
+      <div class="card"><h3 style="margin-top:0">Not included</h3><ul class="cross"><li>${esc(travelNote)}</li>${(e.excl || []).map(i => `<li>${esc(i)}</li>`).join('')}<li>${esc(e.meals || (e.fullBoard ? 'Personal expenses' : `${e.dinner ? 'Lunch' : 'Lunch, dinner'} and personal expenses`))}</li><li>${e.fullBoard ? 'Optional activities and tips' : 'Optional activities, tips and porterage'}</li><li>GST${intl ? ' and TCS' : ''} as applicable</li></ul></div>
     </div>
-    <h2>Good to know</h2>
-    <ul>${e.dates ? `<li><b>${e.slabs ? 'Validity' : 'Departures'}:</b> ${esc(e.dates)}</li>` : ''}${(e.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}<li><b>Best time to visit:</b> ${esc(e.best)}</li><li><b>Customise it:</b> add nights, upgrade hotels or make it a private trip for your family or group.</li></ul>
-    <h2>Frequently asked questions</h2>
+    <h2 id="dates">Dates and season</h2>
+    <ul>${e.dates ? `<li><b>${e.slabs ? 'Validity' : 'Departures'}:</b> ${esc(e.dates)}</li>` : '<li><b>Departures:</b> any date you choose, subject to hotel availability. We confirm prices for your dates in the quote.</li>'}${(e.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}<li><b>Best time to visit:</b> ${esc(e.best)}</li><li><b>Customise it:</b> add nights, upgrade hotels or make it a private trip for your family or group.</li></ul>
+    <h2 id="cancellation">Cancellation</h2>
+    <p>Charges are a share of the total package price, by how many days before departure we receive your written cancellation.${intl || e.fullBoard ? ' Tour operators and cruise lines can charge more; where they do, their charge applies and is shown on your quote.' : ' Where a hotel or supplier charges more, for example in peak season, their charge applies and is shown on your quote.'}</p>
+    <div class="tbl" tabindex="0" role="region" aria-label="Cancellation charges"><table class="cancel"><thead><tr><th>Cancelled before departure</th><th>Charge</th></tr></thead><tbody>${CANCEL.map(([d, c]) => `<tr><td>${d}</td><td>${c}</td></tr>`).join('')}</tbody></table></div>
+    <p>Full terms: <a href="refund.html">Cancellation &amp; Refund Policy</a>.</p>
+    <h2 id="faq">Frequently asked questions</h2>
     <div class="faq">${faqs.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
-    <p style="font-size:14px;color:var(--muted);margin-top:24px">${x.cur === '€' ? 'Euro prices are for the land tour only. ' : ''}Prices are per person${e.slabs ? ', for the group size shown,' : ' on twin sharing'} and change with travel dates and hotel availability. The final price is the one on your written quote. See <a href="pricing.html">Pricing</a> and <a href="refund.html">Cancellation &amp; Refund</a>.</p>
+    ${guides.length ? `<h2>Travel news for ${esc(place)}</h2><div class="guides">${guides.map(g => `<a href="${g.file}"><small>${nice(g.date)} · ${esc(g.category)}</small>${esc(g.title)}</a>`).join('')}</div>` : ''}
   </article>
-  <aside class="pk-side"><div class="card"><small>${x.n} · ${x.d}</small><b>${money(x)}</b><span>per person, from</span><button type="button" class="btn" data-enq="${x.n}">Get a free quote</button><a class="btn ghost" href="tel:+917075040406">Call +91 70750 40406</a><p>We reply within one working day.</p></div></aside>
+  <aside class="pk-side" aria-label="Price and enquiry"><div class="card"><small>${esc(x.n)} · ${x.d}</small><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><p>Starts in ${esc(from)}. ${esc(travelNote)} is not included.</p><button type="button" class="btn" data-enq="${esc(x.n)}">Enquire about this trip</button><a class="btn wa-go" href="${wa}" target="_blank" rel="noopener">WhatsApp us</a><a class="btn ghost" href="tel:+917075040406">Call +91 70750 40406</a><p>We reply within one working day.</p></div></aside>
 </div></section>
-<section style="padding-top:0"><div class="wrap">
-  <div class="head"><div><span class="eyebrow">You may also like</span><h2>More ${intl ? 'international' : 'India'} packages</h2></div><a class="btn ghost" href="packages.html">All packages</a></div>
+<section class="band-sand"><div class="wrap">
+  <div class="head"><div><p class="eyebrow">You may also like</p><h2>More ${intl ? 'international' : 'India'} packages</h2></div><a class="btn ghost" href="packages.html?r=${x.r}">All ${intl ? 'international' : 'India'} packages</a></div>
   <div class="pkgs">${related.map(card).join('')}</div>
 </div></section>
-`;
+</main>`;
+
   const page = h.replace('<a href="packages.html">Packages</a></li>', '<a href="packages.html" aria-current="page">Packages</a></li>') + main + foot;
   const text = page.replace(/<[^>]+>/g, ' ');
   if (OFF.test(text)) throw new Error(`${file} mentions a service we don't offer: ${text.match(new RegExp('.{0,60}' + OFF.source + '.{0,40}', 'i'))[0]}`);
@@ -409,4 +517,47 @@ for (const x of P) {
 }
 
 console.log(`Built ${P.length} package pages.`);
+
+// Package cards in the HTML of packages.html and index.html, so search engines and visitors without JavaScript
+// see every package with its name, price and link. app.js renders the same cards again on load (filters, duration
+// switch); the card code is taken from app.js itself so both always match.
+{
+  const between = (from, to) => { const a = app.indexOf(from), b = app.indexOf(to, a);
+    if (a < 0 || b < 0) throw new Error(`app.js changed: can't find "${from}" … "${to}" for the pre-rendered cards`);
+    return app.slice(a, b); };
+  const code = between('const slug=x=>', '// Traveller types') + between('const card=(', 'const fill=');
+  const C = Function(code + 'return {card,groups,first,nightsOf};')();
+  // Same rules as app.js: expired supplier offers are hidden; the full list shows India first.
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const live = P.filter(x => !(x.u && x.u < today));
+  // lead (high fetch priority for the first photo) only on packages.html; on the homepage the hero photo comes first.
+  const html = (gs, lead) => gs.map((g, i) => C.card(g, C.first(g), lead && !i)).join('');
+  const put = (file, re, inner) => { const f = path.join(root, file), s = fs.readFileSync(f, 'utf8');
+    if (!re.test(s)) throw new Error(`${file}: card container not found`);
+    fs.writeFileSync(f, s.replace(re, (m, open, close) => open + inner + close)); };
+
+  const all = C.groups(live).sort((a, b) => (a[0].r === 'in' ? 0 : 1) - (b[0].r === 'in' ? 0 : 1));
+  put('packages.html', /(<div class="pkgs" id="pkgs-list" data-list>)[\s\S]*?(<\/div>\s*<div class="card empty" id="empty")/, html(all, true));
+  put('packages.html', /(<p class="count" id="count" role="status" aria-live="polite">)[^<]*(<\/p>)/,
+    `${all.length} destination${all.length > 1 ? 's' : ''}, ${live.length} package${live.length > 1 ? 's' : ''}`);
+  // Every package by name, including the other durations that the cards only reach through their duration switch.
+  const az = r => live.filter(x => x.r === r).sort((a, b) => a.n.localeCompare(b.n) || C.nightsOf(a) - C.nightsOf(b))
+    .map(x => `<li><a href="${slug(x)}">${esc(x.n)} · ${x.d}</a> <small>from ${money(x)}</small></li>`).join('');
+  put('packages.html', /(<!--pkg-index-->)[\s\S]*?(<!--\/pkg-index-->)/,
+    `<details class="pkg-index"><summary>All ${live.length} packages A–Z with starting prices</summary><h3>India</h3><ul>${az('in')}</ul><h3>International</h3><ul>${az('intl')}</ul></details>`);
+
+  const idx = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const tag = /<div class="pkgs" id="pkgs" data-limit="(\d+)" data-featured="([^"]*)">/.exec(idx);
+  if (!tag) throw new Error('index.html: featured card container not found');
+  const want = tag[2].split('|').filter(Boolean);
+  const feat = want.length ? live.filter(x => want.includes(x.grp || x.n)).sort((a, b) => want.indexOf(a.grp || a.n) - want.indexOf(b.grp || b.n)) : live;
+  put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-featured="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, html(C.groups(feat).slice(0, +tag[1] || 6)));
+  console.log(`Pre-rendered ${all.length} package cards in packages.html and ${Math.min(+tag[1] || 6, C.groups(feat).length)} in index.html.`);
+
+  // Hub and theme pages list live packages only; theme pages use app.js's traveller types (TYPES).
+  const types = /const TYPES=(\{[\s\S]*?\n\s*\});/.exec(app);
+  if (!types) throw new Error("app.js changed: can't find TYPES for the theme pages");
+  hubs.build({ P: live, EXTRA, TYPES: Function('return ' + types[1])(), head, foot, esc, ld, money, basis, slug, imgPath,
+    startCity, endCity, hotelCategory, SITE, OFF, write: (file, html) => fs.writeFileSync(path.join(root, file), html) });
+}
 require('./build-sitemap');

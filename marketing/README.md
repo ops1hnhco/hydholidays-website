@@ -1,25 +1,22 @@
 # Social media agent
 
-Every day at 19:30 IST, when Indian audiences are most active on social media,
-`.github/workflows/social-post.yml` runs `agent.js`. It does not use the website's content. Each day it:
+Twice a day, `.github/workflows/social-post.yml` runs `agent.js`: an **international** package at about
+12:43 IST and a **domestic** one at about 19:17 IST (GitHub sometimes starts them late). Each time it:
 
-1. **Takes the next kind of post** in this three-day cycle:
-
-   | Kind | What it posts |
-   |---|---|
-   | Domestic package | A trip idea in India that's in season: length, route, highlights. No price; readers ask for a quote |
-   | International package | A trip idea abroad that's in season: length, route, highlights. No price |
-   | Travel news | Recent news that affects Indian travellers: advisories, destination news, festivals and events |
-
-2. **Researches on the web.** Claude searches official sources (governments, tourism boards)
-   and established news outlets, and only keeps facts it could confirm. It also checks the list of
-   recent posts so it doesn't repeat a destination or story within 30 days.
-3. **Writes a separate caption** for Facebook, Instagram, X and YouTube, from those facts only, each
-   opening with a hook line. It never invents prices or offers of its own.
-4. **Designs the visuals.** It finds a free, licensed photo of the destination on Pixabay and puts the
-   headline, logo, website and WhatsApp number over it: a 1080×1350 image and a 15-second vertical
-   video (the photo slowly zooms, the text fades in, music plays). The photographer is credited in the
-   captions. Without a photo key or a matching photo, it uses a plain brand-colour card instead.
+1. **Takes the next package** from the website's list (`app.js`). Every package gets a turn before any gets a
+   second one, and packages of the same destination are kept apart (`packages.js`). Christmas trips are posted
+   only in November and early December.
+2. **Reads that package's page** on the website: price, day-by-day plan, inclusions, dates. There is no web
+   research, so a price change on the website is in the next post.
+3. **Writes a separate caption** for Facebook, Instagram, X and YouTube from that page only. Every price is
+   checked against the page before posting; a post with a wrong or missing price, or that mentions something we
+   don't offer, is rewritten once and then not posted. Packages whose dates have passed are skipped for a month.
+4. **Makes the visuals.** A Reel of up to 30 seconds from **real video clips** (Pixabay, `reel.js`): the place
+   and length of the trip, then one or two clips for each day ("Day 2 · Munnar Tea Gardens") cut to the beat of the music, then the
+   price and our contact details. Claude looks at frames from every clip and rejects look-alike places. A day without a clip
+   gets a photo (Pixabay, or Wikimedia Commons with credit); days without either go on a "Your plan" list
+   over the trip's other footage. And a 1080×1350 image whose **design changes with every post** (`styles.js`,
+   preview with `node preview-styles.js`). Clip makers and photographers are credited in the captions.
 5. **Posts** the video as a **Reel** on the Facebook Page and Instagram, as a **Short** on YouTube, and
    the image on X. If a Reel upload fails, that platform gets the image instead. Facebook and X posts
    link to www.hydholidays.com.
@@ -27,6 +24,22 @@ Every day at 19:30 IST, when Indian audiences are most active on social media,
 Posts go live without review. Each run's captions, sources, research notes and results are on
 **GitHub → Actions → Daily social post → (run) → Summary**, and the image and video are in the run's
 **post** artifact.
+
+## Our own video clips
+
+Reels look best with real clips from our trips. To add some, put the videos (from trips, customers with their
+permission, or suppliers) in a folder named after the place, for example `Munnar tea gardens`, then:
+
+```
+cd marketing
+node add-clips.js "C:\Users\me\Videos\Munnar tea gardens"
+git add clips && git commit -m "Clips: Munnar" && git push
+```
+
+Each clip is cut to 15 seconds, made smaller, and saved without sound or the phone's details (location,
+phone model) in `marketing/clips/<place>/`. The Reels use our own clips first for any day whose place matches
+the folder name, and fill the rest from Pixabay and Wikimedia Commons. Name folders after places as the
+packages do (Munnar, Alleppey houseboat, Dal Lake, Gulmarg, Baga beach).
 
 ## One-time setup
 
@@ -162,7 +175,7 @@ Setup: the same `ANTHROPIC_API_KEY` secret as the social agent. To try it withou
 
 # WhatsApp offers agent
 
-`whatsapp.js` turns supplier offers shared in WhatsApp groups into blog posts and social posts,
+`whatsapp.js` turns supplier offers shared in WhatsApp groups into packages on the website and social posts,
 after you approve each one on WhatsApp.
 
 1. It stays logged in to WhatsApp Web as a **spare number** that is a member of your supplier
@@ -176,16 +189,17 @@ after you approve each one on WhatsApp.
 
    | Reply | What happens |
    |---|---|
-   | `yes 12` | Publishes offer 12 at the price shown |
-   | `yes 12 24999` | Publishes at ₹24,999 instead |
-   | `yes 12 no price` | Publishes without a price ("ask for a quote") |
+   | `yes 12` | Publishes offer 12 at the price shown (it must be per person; otherwise you're asked for one) |
+   | `yes 12 24999` | Publishes at ₹24,999 per person instead |
+   | `yes 12 no price` | Publishes without a price ("ask for a quote"): a blog article and social posts, not a package |
    | `no 12` | Skips it |
    | `list` | Shows offers waiting for a reply |
    | `check` | Reads the groups now instead of waiting for 11:00/17:00 |
 
-5. On `yes`, it starts **Daily blog** and **Daily social post** on GitHub with the offer. They skip
-   their web research and write an "Offers" blog article and the Facebook, Instagram, X and YouTube
-   posts from the approved details only. Results are in GitHub → Actions as usual.
+5. On `yes`, it starts **Add package** on GitHub: the offer goes on the website's Packages page with its own
+   page, and then **Daily social post** posts it like our other packages (day-by-day Reel, price from its
+   page). It comes off the site by itself after its book-by date. An offer without a price can't be a
+   package, so it gets an "Offers" blog article and social posts instead. Results are in GitHub → Actions.
 
 **Risk.** WhatsApp has no official way to read groups, so this uses Baileys, an unofficial WhatsApp
 Web library. WhatsApp's terms do not allow it and it can ban the number. Use a spare SIM only, never

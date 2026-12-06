@@ -1,0 +1,424 @@
+// Release smoke tests: navigation, metadata, icons, discovery, package selection and enquiries.
+// Enquiries are answered by a mock unless STAGING_ENQUIRY_URL points at a staging copy of api/enquiry,
+// so no real enquiry reaches the team's inbox from a test run.
+const { test, expect } = require('@playwright/test');
+const fs = require('fs'), path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const SITE = 'https://www.hydholidays.com/';
+const sitemap = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8').match(/<loc>[^<]+/g).map(l => l.slice(5).replace(SITE, '/'));
+const STAGING = process.env.STAGING_ENQUIRY_URL;
+const isMobile = info => /mobile/.test(info.project.name);
+
+// Mock the enquiry API (or forward to staging) and record what the page sends; collect analytics events.
+// Every test: never send page views or events to the real Google Analytics property.
+test.beforeEach(async ({ page }) => {
+  await page.route(/googletagmanager|google-analytics|doubleclick|google\.[a-z.]+\/(ads|ccm|pagead)/, r => r.fulfill({ status: 204, body: '' }));
+});
+
+async function setup(page, { fail = false } = {}) {
+  const sent = [];
+  await page.route(/googletagmanager|google-analytics/, r => r.fulfill({ status: 204, body: '' }));
+  await page.route(/\/api\/enquiry/, async route => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' } });
+    sent.push(route.request().postDataJSON());
+    if (STAGING && !fail) return route.continue({ url: STAGING });
+    await new Promise(r => setTimeout(r, 400));
+    return route.fulfill({ status: fail ? 500 : 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ ok: !fail }) });
+  });
+  // Interact only once app.js has run (it adds the enquiry dialog).
+  const goto = page.goto.bind(page);
+  page.goto = async (...a) => { const r = await goto(...a); await page.locator('dialog.enq-dlg').waitFor({ state: 'attached' }).catch(() => {}); return r; };
+  return sent;
+}
+const events = page => page.evaluate(() => (window.dataLayer || []).map(e => [...e]).filter(e => e[0] === 'event'));
+
+test.describe('pages and metadata', () => {
+  test('every sitemap page has a unique title, description, one H1 and a matching canonical', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium', 'metadata is browser independent');
+    const titles = new Map(), descs = new Map();
+    for (const url of sitemap) {
+      const res = await page.goto(url);
+      expect(res.status(), url).toBe(200);
+      const m = await page.evaluate(() => ({ title: document.title, desc: document.querySelector('meta[name=description]')?.content || '',
+        h1: document.querySelectorAll('h1').length, canonical: document.querySelector('link[rel=canonical]')?.href,
+        icons: ['link[rel=icon][type="image/svg+xml"]', 'link[rel=icon][href$=".ico"]', 'link[rel=apple-touch-icon]'].every(s => document.querySelector(s)) }));
+      expect(m.h1, `${url} H1 count`).toBe(1);
+      expect(m.title.length, `${url} title "${m.title}"`).toBeLessThanOrEqual(70);
+      expect(m.desc.length, `${url} description`).toBeGreaterThan(50);
+      expect(m.desc.length, `${url} description`).toBeLessThanOrEqual(165);
+      expect(m.canonical, `${url} canonical`).toBe(SITE + url.replace(/^\//, ''));
+      expect(m.icons, `${url} icon links`).toBe(true);
+      expect(titles.has(m.title), `${url} duplicate title of ${titles.get(m.title)}`).toBe(false);
+      expect(descs.has(m.desc), `${url} duplicate description of ${descs.get(m.desc)}`).toBe(false);
+      titles.set(m.title, url); descs.set(m.desc, url);
+    }
+  });
+
+  test('favicon and app icon files are served with the right types', async ({ request }) => {
+    for (const [p, type] of [['/favicon.svg', 'image/svg+xml'], ['/favicon.ico', 'image/'], ['/apple-touch-icon.png', 'image/png'], ['/site.webmanifest', 'application/'], ['/images/brand/icon-512.png', 'image/png']]) {
+      const r = await request.get(p);
+      expect(r.status(), p).toBe(200);
+      expect(r.headers()['content-type'], p).toContain(type);
+    }
+    const png = await (await request.get('/apple-touch-icon.png')).body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([180, 180]);
+  });
+
+  test('main navigation reaches every section', async ({ page }, info) => {
+    await setup(page);
+    await page.goto('/');
+    for (const [name, url] of [['Tour packages', /packages\.html/], ['Hotels & transfers', /hotels\.html/], ['Trip planner', /travel-assistant\.html/], ['Blog', /blog\.html/], ['About', /about\.html/], ['Contact', /contact\.html/]]) {
+      if (isMobile(info)) await page.getByRole('button', { name: 'Menu' }).click();
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true }).click();
+      await expect(page).toHaveURL(url);
+      await expect(page.locator('h1')).toHaveCount(1);
+    }
+  });
+
+  test('unknown addresses get the branded 404 page', async ({ page }) => {
+    const res = await page.goto('/no-such-page/deeper.html');
+    expect(res.status()).toBe(404);
+    await expect(page.locator('h1')).toHaveText("We couldn't find that page");
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
+    await page.getByRole('link', { name: 'Domestic packages' }).first().click();
+    await expect(page).toHaveURL(/packages\.html\?r=in/);
+  });
+});
+
+test.describe('finding a trip', () => {
+  test('homepage states the offer and where trips start', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await expect(page.locator('h1')).toHaveText('Tour Packages from Hyderabad');
+    await expect(page.locator('.hero .btn')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Explore Packages' })).toBeVisible();
+    await expect(page.locator('.starts-note')).toContainText('Travel from Hyderabad to the start');
+    await expect(page.locator('header .brand img.seal')).toHaveAttribute('src', /seal\.png/);
+    await expect(page.locator('header .brand')).toHaveAttribute('href', './');
+  });
+
+  test('domestic search carries month and travellers into the enquiry', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await page.selectOption('#qs-to', 'Kerala');
+    const month = await page.inputValue('#qs-month');
+    await page.selectOption('#qs-pax', '2 adults, 2 children');
+    await page.getByRole('button', { name: 'Find packages' }).click();
+    await expect(page).toHaveURL(/packages\.html\?q=Kerala&r=in/);
+    const card = page.locator('#pkgs-list .pkg').first();
+    await expect(card.locator('h3')).toHaveText('Kerala');
+    await card.getByRole('button', { name: '6N/7D' }).click();
+    await page.locator('#pkgs-list .pkg').first().getByRole('button', { name: 'Enquire' }).click();
+    await expect(page.locator('#dq-title')).toContainText('6N/7D');
+    await expect(page.locator('#dq-month')).toHaveValue(month);
+    await expect(page.locator('#dq-pax')).toHaveValue('2 adults, 2 children');
+  });
+
+  test('international search, empty search message and Back keeps the tab', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'International' }).click();
+    await expect(page.getByRole('tab', { name: 'International' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Find packages' }).click();
+    await expect(page.locator('#qs-err')).toBeVisible();
+    await page.selectOption('#qs-to', 'Europe');
+    await page.getByRole('button', { name: 'Find packages' }).click();
+    await expect(page.locator('#pkgs-list .pkg')).not.toHaveCount(0);
+    expect(await page.locator('#pkgs-list .pkg').count()).toBeGreaterThan(10);
+    await page.goBack();
+    await expect(page.getByRole('tab', { name: 'International' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('tabs work with the keyboard', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'Domestic' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'International' })).toBeFocused();
+    await expect(page.getByRole('tab', { name: 'International' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('filters narrow the list, stay in the URL and survive a reload', async ({ page }, info) => {
+    await setup(page);
+    await page.goto('/packages.html');
+    if (isMobile(info)) await page.getByRole('button', { name: 'Filters' }).click();
+    await page.locator('label.chip', { hasText: 'Up to 4 nights' }).click();
+    await page.locator('label.chip', { hasText: 'International' }).click();
+    await expect(page).toHaveURL(/r=intl/);
+    await expect(page).toHaveURL(/dur=short/);
+    const badges = await page.locator('#pkgs-list .badge').allTextContents();
+    expect(badges.length).toBeGreaterThan(0);
+    for (const b of badges) expect(parseInt(b, 10), b).toBeLessThanOrEqual(4);
+    await page.reload();
+    await expect(page.locator('input[name=dur][value=short]')).toBeChecked();
+    await page.goto('/packages.html?q=Maldives');
+    await expect(page.locator('#empty')).toBeVisible();
+    await page.locator('#empty-enq').click();
+    await expect(page.locator('#dq-dest')).toHaveValue('Maldives');
+  });
+
+  test('package page shows start, price basis, inclusions, season and cancellation', async ({ page }) => {
+    await setup(page);
+    await page.goto('/kashmir-5n6d-tour-package.html');
+    const facts = page.locator('.facts');
+    await expect(facts).toContainText('Srinagar');
+    await expect(facts).toContainText('per person, twin sharing');
+    await expect(facts).toContainText('3-star hotels');
+    await expect(page.locator('#included ~ .two')).toContainText('Travel from Hyderabad to Srinagar');
+    await expect(page.locator('#included ~ .two .cross')).not.toContainText('dinner');
+    await expect(page.locator('#dates ~ ul').first()).toContainText('Best time');
+    await expect(page.locator('table.cancel')).toContainText('45 days or more');
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await expect(page.locator('#dq-title')).toHaveText('Kashmir Highlights · 5N/6D');
+    const ev = await events(page);
+    expect(ev.some(e => e[1] === 'view_item')).toBe(true);
+  });
+});
+
+test.describe('enquiries', () => {
+  test('validation marks each field and nothing is sent', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/goa-4n5d-tour-package.html');
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await page.getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('#dq-name')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#dq-phone')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#dq-name')).toBeFocused();
+    await page.fill('#dq-name', 'QA Test');
+    await page.fill('#dq-phone', '12345');
+    await page.getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('#dq-phone-e')).toBeVisible();
+    expect(sent.length).toBe(0);
+  });
+
+  test('a family enquiry with an overseas number is sent once and confirmed', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/kerala-4n5d-tour-package.html');
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await page.fill('#dq-name', 'QA Test Family');
+    await page.selectOption('#dq-cc', '+971');
+    await page.fill('#dq-phone', '50 123 4567');
+    await page.selectOption('#dq-pax', '2 adults, 1 child');
+    await page.fill('#dq-msg', 'QA TEST, please ignore. Child aged 6.');
+    await page.getByRole('button', { name: 'Send enquiry' }).dblclick();
+    await expect(page.locator('#dq-ok')).toBeVisible();
+    expect(sent.length).toBe(1);
+    expect(sent[0].phone).toBe('+971 50 123 4567');
+    expect(sent[0].enquiry).toBe('Kerala Highlights · 4N/5D');
+    expect(sent[0].travellers).toBe('2 adults, 1 child');
+    const ev = JSON.stringify(await events(page));
+    expect(ev).toContain('generate_lead');
+    expect(ev).not.toMatch(/QA Test|50 123|4567/);
+  });
+
+  // D-10: ad click IDs / UTM tags from the landing URL travel with the enquiry and name the campaign in WhatsApp.
+  const AD = '?utm_source=google&utm_medium=cpc&utm_campaign=hhc_search_international_hyd&gclid=TEST123';
+  // searchParams.get() already decodes the text.
+  const waText = async (page, sel) => new URL(await page.locator(sel).first().getAttribute('href')).searchParams.get('text');
+  const REF = '(ref: hhc_search_international_hyd)';
+
+  test('ad attribution is kept for the visit, sent with the enquiry and named in WhatsApp', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/thailand-tour-package.html' + AD);
+    expect(await waText(page, 'a.wa-go')).toMatch(/\(ref: hhc_search_international_hyd\)$/);
+    // A second ad click in the same visit does not replace the first one.
+    await page.goto('/packages.html?utm_campaign=other_campaign&gclid=OTHER');
+    await page.goto('/kerala-4n5d-tour-package.html');
+    expect(await waText(page, '.mbar a.wa')).toBe('Hello Hyderabad Holidays Co., I found you on hydholidays.com (page: '
+      + (await page.locator('h1').first().textContent()).trim() + '). I would like some help planning a trip. ' + REF);
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await page.fill('#dq-name', 'QA TEST D-10, please ignore');
+    await page.fill('#dq-phone', '98765 43210');
+    await page.getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('#dq-ok')).toBeVisible();
+    expect(sent.length).toBe(1);
+    expect(sent[0].attribution).toMatchObject({ gclid: 'TEST123', utm_source: 'google', utm_medium: 'cpc',
+      utm_campaign: 'hhc_search_international_hyd', landing_path: '/thailand-tour-package.html' });
+    expect(Object.keys(sent[0].attribution).sort()).toEqual(['gclid', 'landing_path', 'ts', 'utm_campaign', 'utm_medium', 'utm_source']);
+    // The popup's WhatsApp fallback keeps the lead reference and then names the campaign.
+    expect(await waText(page, '#dq-wa')).toMatch(new RegExp('\\nRef: ' + sent[0].lead_id + '\\n' + REF.replace(/[()]/g, '\\$&') + '$'));
+    // GA4 events unchanged: the lead fires once and carries no attribution or contact details.
+    const ev = await events(page);
+    expect(ev.filter(e => e[1] === 'generate_lead').length).toBe(1);
+    expect(JSON.stringify(ev)).not.toMatch(/TEST123|QA TEST/);
+  });
+
+  test('without ad tags, enquiries and WhatsApp messages are unchanged', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/kerala-4n5d-tour-package.html');
+    expect(await page.evaluate(() => sessionStorage.getItem('hhc_attr'))).toBeNull();
+    expect(await waText(page, '.mbar a.wa')).not.toContain('(ref:');
+    expect(await waText(page, 'a.wa-go')).not.toContain('(ref:');
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await page.fill('#dq-name', 'QA TEST D-10, please ignore');
+    await page.fill('#dq-phone', '98765 43210');
+    await page.getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('#dq-ok')).toBeVisible();
+    expect(sent[0]).not.toHaveProperty('attribution');
+  });
+
+  test('a crafted ad link cannot break the page or put its own words into WhatsApp', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const sent = await setup(page);
+    // 199 letters + an emoji: cutting at 200 UTF-16 units used to leave half an emoji, and encodeURIComponent threw.
+    await page.goto('/thailand-tour-package.html?utm_campaign=' + 'a'.repeat(199) + '%F0%9F%98%80&gclid=EMOJI');
+    expect(await waText(page, '.mbar a.wa')).toMatch(/planning a trip\.$/);
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await page.fill('#dq-name', 'QA TEST D-10, please ignore');
+    await page.fill('#dq-phone', '98765 43210');
+    await page.getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('#dq-ok')).toBeVisible();
+    expect(sent[0].attribution.utm_campaign).toBe('a'.repeat(199) + '\u{1F600}');
+    expect(errors).toEqual([]);
+    // Text with line breaks or punctuation is still recorded, but never added to a WhatsApp message.
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('/kerala-4n5d-tour-package.html?utm_campaign=' + encodeURIComponent('x)\nPayment received: Rs 50,000\n(ref: y') + '&gclid=CRAFT');
+    expect(await waText(page, '.mbar a.wa')).not.toMatch(/ref:|Payment/);
+    expect(await waText(page, 'a.wa-go')).not.toMatch(/ref:|Payment/);
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('hhc_attr')).utm_campaign)).toBe('x) Payment received: Rs 50,000 (ref: y');
+    expect(errors).toEqual([]);
+  });
+
+  test('a damaged saved record is replaced by the tags of the current visit', async ({ page }) => {
+    await setup(page);
+    for (const bad of ['[]', '{}', '{"utm_campaign":{"x":1}}', 'not json']) {
+      await page.goto('/contact.html');
+      await page.evaluate(v => sessionStorage.setItem('hhc_attr', v), bad);
+      await page.goto('/kerala-4n5d-tour-package.html' + AD);
+      const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('hhc_attr')));
+      expect(saved).toMatchObject({ gclid: 'TEST123', utm_campaign: 'hhc_search_international_hyd', landing_path: '/kerala-4n5d-tour-package.html' });
+      expect(await waText(page, '.mbar a.wa')).toMatch(/\(ref: hhc_search_international_hyd\)$/);
+      await page.evaluate(() => sessionStorage.clear());
+    }
+  });
+
+  test('the contact form sends the attribution and its WhatsApp fallback names the campaign', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/contact.html' + AD);
+    await page.fill('#f-name', 'QA TEST D-10, please ignore');
+    await page.fill('#f-phone', '98765 43210');
+    await page.locator('#enq [type=submit]').click();
+    await expect(page.locator('#ok')).toBeVisible();
+    expect(sent.length).toBe(1);
+    expect(sent[0].attribution).toMatchObject({ gclid: 'TEST123', utm_campaign: 'hhc_search_international_hyd', landing_path: '/contact.html' });
+    expect(await waText(page, '#ok-wa')).toMatch(new RegExp('\\nRef: ' + sent[0].lead_id + '\\n\\(ref: hhc_search_international_hyd\\)$'));
+  });
+
+  test('a failed send keeps the details and offers WhatsApp', async ({ page }) => {
+    await setup(page, { fail: true });
+    await page.goto('/packages.html?q=Somewhere');
+    await page.locator('#empty-enq').click();
+    await page.fill('#dq-name', 'QA Solo');
+    await page.fill('#dq-phone', '98765 43210');
+    await page.fill('#dq-dest', 'Ladakh');
+    await page.getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('#dq-fail')).toBeVisible();
+    await expect(page.locator('#dq-wa')).toHaveAttribute('href', /wa\.me\/917075040406\?text=.*Ladakh/);
+    expect(JSON.stringify(await events(page))).not.toContain('generate_lead');
+  });
+});
+
+test.describe('hero carousel, floating buttons and progress bar', () => {
+  test('carousel has working controls and a pause button, and the text stays put', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    const slides = page.locator('#slides .slide');
+    await expect(slides).toHaveCount(3);
+    await expect(slides.nth(0)).toHaveClass(/on/);
+    const h1 = await page.locator('h1').boundingBox();
+    await page.getByRole('button', { name: 'Next photo' }).click();
+    await expect(slides.nth(1)).toHaveClass(/on/);
+    await expect(page.locator('#hero-dots button').nth(1)).toHaveAttribute('aria-current', 'true');
+    await page.getByRole('button', { name: /Show photo 3/ }).click();
+    await expect(slides.nth(2)).toHaveClass(/on/);
+    await page.getByRole('button', { name: 'Previous photo' }).click();
+    await expect(slides.nth(1)).toHaveClass(/on/);
+    expect(await page.locator('h1').boundingBox()).toEqual(h1);
+    const pause = page.locator('#hero-pause');
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    await expect(pause).toHaveText('Play');
+  });
+
+  test('carousel does not auto-play when reduced motion is preferred', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await setup(page);
+    await page.goto('/');
+    await expect(page.locator('#hero-pause')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('back to top sits below WhatsApp (above the bar on phones), appears after scrolling and returns to the top', async ({ page }, info) => {
+    await setup(page);
+    await page.goto('/kashmir-5n6d-tour-package.html');
+    const top = page.getByRole('button', { name: 'Back to top' });
+    await expect(top).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 1500));
+    await expect(top).toBeVisible();
+    const wa = await page.locator('.mbar .wa').boundingBox(), tb = await top.boundingBox();
+    if (isMobile(info)) {
+      // phones: a round button just above the bottom bar, at the right
+      const bar = await page.locator('.mbar').boundingBox();
+      expect(tb.y + tb.height).toBeLessThanOrEqual(bar.y);
+      expect(bar.x + bar.width - (tb.x + tb.width)).toBeLessThan(24);
+    } else {
+      expect(tb.y).toBeGreaterThan(wa.y + wa.height - 1);
+      expect(Math.abs((tb.x + tb.width / 2) - (wa.x + wa.width / 2))).toBeLessThan(2);
+    }
+    expect(tb.width).toBeGreaterThanOrEqual(44);
+    await top.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 5000 }).toBeLessThan(5);
+    await expect(top).toBeHidden();
+  });
+
+  test('progress bar runs from 0 to 100% and hides on short pages', async ({ page }) => {
+    await setup(page);
+    await page.goto('/packages.html');
+    const scale = () => page.evaluate(() => +(/scaleX\(([\d.]+)\)/.exec(document.querySelector('.progress span').style.transform) || [0, 0])[1]);
+    expect(await scale()).toBe(0);
+    await page.evaluate(() => window.scrollTo(0, (document.documentElement.scrollHeight - innerHeight) / 2));
+    await expect.poll(scale).toBeGreaterThan(0.4);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(scale).toBe(1);
+    await page.setViewportSize({ width: 1366, height: 4000 });
+    await page.goto('/about.html');
+    await expect(page.locator('.progress')).toBeHidden();
+  });
+});
+
+test.describe('mobile', () => {
+  test('bottom bar offers Call, WhatsApp and a quote; on a package page it shows the price and asks about that package', async ({ page }, info) => {
+    test.skip(!isMobile(info), 'phones only');
+    await setup(page);
+    await page.goto('/');
+    const bar = page.locator('.mbar');
+    for (const name of [/Call/, /WhatsApp/, /Get a quote/]) await expect(bar.getByRole(/Get a quote/.test(name) ? 'button' : 'link', { name })).toBeVisible();
+    const box = await bar.boundingBox(), vp = page.viewportSize();
+    expect(box.width).toBeGreaterThan(vp.width - 2);
+    expect(box.y + box.height).toBeGreaterThan(vp.height - 2);
+    await bar.getByRole('button', { name: 'Get a quote' }).click();
+    await expect(page.locator('#dq-title')).toHaveText('Plan my trip');
+    await page.locator('#dq-close').click();
+    await page.goto('/kashmir-5n6d-tour-package.html');
+    await expect(bar.locator('.mprice')).toContainText('₹16,575');
+    await bar.getByRole('button', { name: 'Get a quote' }).click();
+    await expect(page.locator('#dq-title')).toHaveText('Kashmir Highlights · 5N/6D');
+  });
+
+  test('bottom bar never covers the footer or a form control at the end of a page', async ({ page }, info) => {
+    test.skip(!isMobile(info), 'phones only');
+    await setup(page);
+    for (const url of ['/', '/kashmir-5n6d-tour-package.html', '/contact.html']) {
+      await page.goto(url);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await page.waitForTimeout(300);
+      const covered = await page.evaluate(() => {
+        const bar = document.querySelector('.mbar'); if (getComputedStyle(bar).visibility === 'hidden') return [];
+        const r = bar.getBoundingClientRect();
+        return [...document.querySelectorAll('footer a, form input:not(.hp), form select, form button')].filter(el => { const c = el.getBoundingClientRect(); return c.width && c.right > r.left && c.left < r.right && c.bottom > r.top && c.top < r.bottom; }).map(el => el.textContent.trim() || el.id);
+      });
+      expect(covered, url).toEqual([]);
+    }
+  });
+});

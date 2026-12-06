@@ -74,12 +74,48 @@ Each holiday package has its own page (`kashmir-tour-package.html`, `kerala-tour
 from the package list in `app.js` plus the copy in `scripts/build-package-pages.js`. After changing a price,
 itinerary or adding a package, run `node scripts/build-package-pages.js`; it rebuilds those pages and `sitemap.xml`.
 
+Supplier offers you approve on WhatsApp (`marketing/whatsapp.js`) go through the **Add package** workflow
+(`.github/workflows/add-package.yml` → `marketing/add-package.js`): Claude writes the card and page copy, the package
+is added to the top of the `P` list, and its page copy is kept in `scripts/package-offers.json` (not in `EXTRA`).
+Expired offers come down by themselves: each keeps its book-by date, the website hides its card the day after,
+and every night the workflow removes it (card, page copy and page; the old address goes to `packages.html`).
+
 ## Services we don't offer
 We don't offer visa assistance, flight booking or travel insurance, and the site doesn't mention them.
 - `scripts/build-package-pages.js` refuses to build a package page that mentions visas, flights or insurance.
 - The blog, social media and WhatsApp agents in `marketing/` are told never to write about them
   (`NOT_OFFERED_NOTE` in `marketing/offer.js`), and airfare-only supplier offers are skipped.
-- The old visa pages, the Dubai, Bali and Vietnam packages, `flights-hotels.html` (now `hotels.html`) and the old
+- The old visa pages, the old Bali package (Vietnam and Dubai returned as packages in Dec 2026), `flights-hotels.html` (now `hotels.html`) and the old
   visa and flight blog posts were removed. The Amplify build (`scripts/retired-pages.js`) publishes their old
   addresses as redirects to live pages, so old links and search results still work.
 - Everything removed is in the git history, in the commit before "Remove visa, flight and insurance services".
+
+## Design system and shared layout
+- `style.css` holds the design tokens (ivory, charcoal, deep teal, muted gold; Gloock headings, Figtree text;
+  type scale, spacing, radii) and every component. Fonts are self-hosted in `fonts/` (SIL Open Font License).
+- The circular H&H seal (`images/brand/seal.png`, same file as `logo.png`) is the logo in the header and footer.
+  Other brand files in `images/brand/` (H&H monogram, app icons, social image, unused wordmark drafts);
+  `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` and `site.webmanifest` sit at the site root.
+- The header, footer, Call/WhatsApp bar and the icon and font links are written into every page by
+  `node scripts/apply-layout.js`. Change them there, run it, then run `node scripts/build-package-pages.js`
+  (package pages and blog posts copy their layout from `packages.html`).
+- The homepage hero rotates three photos (`images/hero/`, credited on `credits.html`); only the first loads up front.
+  `app.js` also runs the reading progress bar, the Back to top button under WhatsApp, and moves the floating
+  Call/WhatsApp buttons out of the way while they would cover a form control.
+- Package cards and filters live in `app.js`. A package's price basis defaults to "per person, twin sharing"
+  (or "land only" for euro tours); set `b` on a package when it differs, e.g. group prices.
+- Reviews show on the homepage only from the `REVIEWS` list in `app.js`, and each needs a public link to the
+  review on Google, JustDial or Sulekha.
+- Destination photos come from Wikimedia Commons under CC licences; every one is credited on `credits.html`.
+
+## 404 page
+`404.html` is the branded "page not found" page. On AWS Amplify, set the rewrite rule
+`/<*>` → `/404.html` with type **404 (Rewrite)** in **Hosting → Rewrites and redirects**, replacing any rule that
+sends unknown addresses to `index.html`.
+
+## Tests
+`tests/` holds Playwright smoke tests (navigation, titles and descriptions on every page, icons, search and
+filters, package selection, enquiries with a mocked API, 404, mobile contact bar). They run on every branch push
+in Chromium, Firefox and WebKit (`.github/workflows/e2e.yml`). Locally: `cd tests && npm ci && npx playwright test`.
+Set the `STAGING_ENQUIRY_URL` repository variable to a staging copy of `api/enquiry` to send real test enquiries;
+without it, enquiries are mocked and nothing reaches the inbox.

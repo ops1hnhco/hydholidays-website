@@ -1,0 +1,70 @@
+# Adds an approved offer to the package list on www.hydholidays.com/packages.html, with its own package page,
+# commits it to main (which publishes the site), then starts Daily social post for it. Started by the WhatsApp
+# offers agent (marketing/whatsapp.js) when the owner approves an offer, or by hand.
+# Uses the same ANTHROPIC_API_KEY secret as the daily blog.
+name: Add package
+
+on:
+  schedule:
+    - cron: '23 19 * * *' # 00:53 IST: take offers past their book-by date off the site
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Write the listing only, do not publish'
+        type: boolean
+        default: true
+      offer:
+        description: 'Approved offer as JSON (kind, title, destination, duration, price, inclusions, ...)'
+        required: false
+
+concurrency:
+  group: site-commit
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write # to start Daily social post
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: marketing/package-lock.json
+      - run: npm ci
+        working-directory: marketing
+      - name: Add the package
+        id: add
+        if: github.event_name != 'schedule'
+        working-directory: marketing
+        run: node add-package.js ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          OFFER: ${{ inputs.offer }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Take expired offers off
+        if: github.event_name == 'schedule'
+        working-directory: marketing
+        run: node add-package.js --remove-expired
+      - name: Publish
+        if: ${{ github.event_name == 'schedule' || !inputs.dry_run }}
+        run: |
+          git add -A -- app.js sitemap.xml packages.html index.html '*-tour-package.html' scripts/
+          if git diff --cached --quiet; then echo "Nothing new to publish"; exit 0; fi
+          git config user.name "Hyderabad Holidays Co. packages"
+          git config user.email "contact@hydholidays.com"
+          if [ -n "$OFFER" ]; then git commit -m "Package: $(jq -r '.title' <<< "$OFFER")"; else git commit -m "Take expired offers off the site"; fi
+          git pull --rebase
+          git push
+        env:
+          OFFER: ${{ inputs.offer }}
+      - name: Post it on social media
+        if: ${{ github.event_name != 'schedule' && !inputs.dry_run && steps.add.outputs.package != '' }}
+        run: gh workflow run social-post.yml --ref main -f dry_run=false -f package="$PACKAGE"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ steps.add.outputs.package }}

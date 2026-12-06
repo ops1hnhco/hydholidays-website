@@ -18,11 +18,9 @@ function tooMany(ip) {
   return ++h.n > 120; // per minute; mobile networks share an address between many visitors
 }
 
-// Browsers always send Origin on these requests, so a missing one is refused too.
-function allowedOrigin(origin) {
-  const list = L.env('ALLOWED_ORIGINS', '').split(',').map(s => s.trim()).filter(Boolean);
-  return list.length === 0 || list.includes(origin);
-}
+// Browsers always send Origin on these requests, so a missing one is refused too. Same list as the other
+// endpoints: ALLOWED_ORIGINS, or our two site addresses when it is not set.
+const { allowedOrigin } = require('./_guard');
 
 const first = (ua, list) => (list.find(([re]) => re.test(ua)) || [, ''])[1];
 function device(ua) {

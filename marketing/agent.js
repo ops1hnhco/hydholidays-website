@@ -1,27 +1,32 @@
 // Daily social media agent for Hyderabad Holidays Co.
-// Each day Claude researches the web for something worth posting to Indian travellers
-// in turn: a domestic package idea, an international package idea or travel news,
-// checks what was posted recently, writes captions for each platform and the text for a
-// branded card over a Pixabay (or Pexels) photo of the destination. The agent renders a still image
-// and a 15-second video, and posts Reels to Facebook and Instagram, a Short to YouTube, and the image to X.
+// Two posts a day, each about one of our own packages with its price from the website: one international, one
+// domestic, every package in turn (packages.js). Claude writes captions for each platform from that package's
+// page; nothing is posted if a price in them is not on the page. The video is a day-by-day Reel made from real
+// clips of the places (reel.js), and the image's design changes every post (styles.js). Posts Reels to Facebook
+// and Instagram, a Short to YouTube, and the image to X.
+// With BRIEF set, or KIND="travel news", it researches the web for a post instead.
 // Run by .github/workflows/social-post.yml. Credentials come from environment variables
 // (see marketing/README.md). A platform without credentials is skipped. With OFFER set (an offer
 // approved on WhatsApp, see whatsapp.js), it posts that offer instead of researching a topic.
 //
 //   node agent.js --dry-run                            research and write, post nothing
-//   BRIEF="Winter trips from Hyderabad" node agent.js  steer today's post
+//   PACKAGE="Kerala" node agent.js                     choose the package instead of its turn
+//   BRIEF="Winter trips from Hyderabad" node agent.js  research a post about this instead
 //   KIND="travel news" node agent.js                   choose the kind instead of today's turn
-import { execFileSync } from 'node:child_process';
+//   STYLE=postcard node agent.js                       choose the design instead of its turn
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import ffmpegPath from 'ffmpeg-static';
 import sharp from 'sharp';
 import { TwitterApi } from 'twitter-api-v2';
 import { z } from 'zod';
 import { NOT_OFFERED_NOTE, OFFER_GUIDE, offerBrief, readOffer } from './offer.js';
+import { hasKey, searchPhotos } from './media.js';
+import { PACKAGE_GUIDE, checkPost, nextPackages, packageBrief } from './packages.js';
+import { MAX_SCENES, findFootage, renderReel } from './reel.js';
+import { lookName, nextLook, stillImage } from './styles.js';
 
 const env = (k, d) => (process.env[k] || d);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -29,15 +34,14 @@ const SITE = env('SITE_URL', 'https://www.hydholidays.com').replace(/\/$/, '');
 const GRAPH = `https://graph.facebook.com/${env('GRAPH_API_VERSION', 'v23.0')}`;
 const HISTORY_FILE = env('HISTORY_FILE', path.join(HERE, '.state', 'history.json'));
 const OUT_DIR = path.join(HERE, 'out');
-const LOGO = path.join(HERE, '..', 'logo.png');
 const MODEL = env('CLAUDE_MODEL', 'claude-sonnet-5-5');
 const WHATSAPP = '+91 70750 40406';
 const DRY_RUN = process.argv.includes('--dry-run') || env('POST_DRY_RUN') === '1';
 const X_LINK_LEN = 23; // X counts every link as 23 characters
 
-// One kind a day, in this order.
 const KINDS = ['domestic package', 'international package', 'travel news'];
-const kindFor = now => KINDS[Math.floor((now.getTime() + 5.5 * 3600e3) / 86400e3) % KINDS.length]; // by IST date
+// The workflow names the kind for each of the day's two posts; run by hand, it is by the time of day (IST).
+const kindFor = now => KINDS[new Date(now.getTime() + 5.5 * 3600e3).getUTCHours() < 16 ? 1 : 0];
 
 const KIND_GUIDE = {
   'domestic package': `A holiday idea in India that we can arrange from Hyderabad: a destination that is in season in the coming weeks, a suggested length (for example 4 nights / 5 days), the route and 3-5 highlights. Check the season, weather and highlights. Do not give a price; we quote every trip on request.`,
@@ -52,7 +56,7 @@ function loadHistory() {
 }
 function saveHistory(list) {
   fs.mkdirSync(path.dirname(HISTORY_FILE), { recursive: true });
-  fs.writeFileSync(HISTORY_FILE, JSON.stringify(list.slice(-120), null, 1));
+  fs.writeFileSync(HISTORY_FILE, JSON.stringify(list.slice(-400), null, 1));
 }
 
 // ---- Research and writing ----
@@ -73,6 +77,7 @@ Researching:
 - Do not state anything as fact unless a page you read supports it. Leave out details you could not confirm.
 - If a story cannot be confirmed, pick a different topic of today's kind that can be. A smaller confirmed story beats a bigger unconfirmed one.
 - Never invent prices, discounts or offers of our own.
+- Your tools are limited: about 25 searches and 20 page fetches in all. Spend them on confirming, not on surveying: shortlist two or three candidates from the search results, then open the official source for the most promising one first. Once one topic is confirmed, stop searching and write the brief.
 ${NOT_OFFERED_NOTE}
 
 Finish with a brief for the writer:
@@ -88,7 +93,7 @@ const WRITE_SYSTEM = `You write social media posts for Hyderabad Holidays Co. ${
 You get a researched brief. Write today's post from it. If the brief is not marked READY, or it calls any fact you need unconfirmed, set ready to false; that post will not be published. Posts go live without review, so use only the facts in the brief, and never add prices, offers or claims of your own. If the brief mentions rules that change, say readers should check the latest before travelling.
 
 By kind:
-- Domestic or international package: present it as a trip we can plan and customise from Hyderabad, and invite readers to ask for a quote. No prices, except in our own offers (below).
+- Domestic or international package: present it as a trip we can plan and customise from Hyderabad, and invite readers to ask for a quote. No prices, except for our own packages and offers (below).
 - Travel news: explain plainly what changed and what travellers should do, then offer our help.
 
 Voice: warm, clear and helpful, like a knowledgeable local travel agent. Plain Indian English. At most two or three emojis per post. No clickbait, no ALL CAPS, no urgency claims. End by inviting readers to plan the trip with us.
@@ -102,9 +107,18 @@ Platforms:
 - YouTube Short: a title of at most 80 characters (no hashtags; "#Shorts" is added), and a description of 60-150 words that ends with 3-5 hashtags. Our website and WhatsApp details are added after the description.
 Write each platform's text separately so they do not read as copies.
 
-Facebook and Instagram get a 15-second Reel and YouTube a Short: a photo of the destination slowly zooming, with your card text over it. The same design is the still image. Card text: a 2-4 word kicker, a headline of at most 60 characters carrying the main point, and a supporting line of at most 90 characters (or empty).
+X gets a still image with your card text. Card text: a 2-4 word kicker, a headline of at most 60 characters carrying the main point, and a supporting line of at most 90 characters (or empty).
 
-photo_queries are 3 stock-photo searches of 1-3 words each for a beautiful, recognisable photo of the place the post is about, from most specific to more general but always the same place, e.g. ["Rann of Kutch", "Kutch", "Gujarat"] or ["Halong Bay", "Hanoi", "Vietnam"]. The photo library only returns photos tagged with every word, so keep searches short, use the most common spelling (including one-word forms like "Halong"), and end with the country or state on its own. Stock libraries know famous names better than local ones, so use the best-known landmark or region name. For news without one place, describe a fitting travel scene, e.g. ["mountain road trip", "beach sunset"]. Never ask for people's faces, flags or logos.
+photo_queries are 3 stock searches of 1-3 words each, used for the image's photo and the Reel's opening shot: beautiful, recognisable views of the place the post is about, from most specific to more general but always the same place, e.g. ["Rann of Kutch", "Kutch", "Gujarat"] or ["Halong Bay", "Hanoi", "Vietnam"]. The photo library only returns photos tagged with every word, so keep searches short, use the most common spelling (including one-word forms like "Halong"), and end with the country or state on its own. Stock libraries know famous names better than local ones, so use the best-known landmark or region name. For news without one place, describe a fitting travel scene, e.g. ["mountain road trip", "beach sunset"]. Never ask for people's faces, flags or logos.
+
+Facebook, Instagram and YouTube get a Reel of real video clips. It opens with "place" in big letters (the destination's everyday name, at most 25 characters), then shows your scenes, about 3 seconds each, with the label, place and detail over the clip, and ends with our contact details. Scenes:
+- For a package or trip idea: one scene for each day of the plan, in order. label is "Day 1", "Day 2" and so on; place is that day's main sight or place in 1-4 words ("Munnar Tea Gardens", "Alleppey Houseboat"), only from the plan. Leave out days with nothing to see (departure, a long transfer). If there are more than ${MAX_SCENES}, group days ("Days 3-4") or keep the best ones.
+- detail: what you do there, in at most 6 words, from the plan ("Shikara ride on Dal Lake"), not repeating place; empty if the plan says no more.
+- For travel news: 3-5 scenes of what the post is about, with an empty label.
+- query is a stock search for that scene, 1-2 words: its best-known place or sight by the most common name ("Munnar", "Alleppey", "Radhanagar beach").
+Also give footage_queries: 5-8 wider stock searches of 1-3 words for footage of the same trip, from the state or country to its typical sights ("Kerala", "Kerala backwaters", "houseboat India", "tea plantation India", "Kathakali"). And place_words: 6-15 single words, one of which must be in a stock item's tags for it to be about this trip: every town, sight, region, state and country on the route, with other spellings and old names ("kerala", "munnar", "alleppey", "alappuzha", "kochi", "cochin", "thekkady", "periyar", "india").
+
+Our own packages: ${PACKAGE_GUIDE}
 
 Our own offers: ${OFFER_GUIDE} Put the price, if any, in the card's subline. sources is empty.${NOT_OFFERED_NOTE}`;
 
@@ -118,6 +132,10 @@ const Post = z.object({
     subline: z.string(),
   }),
   photo_queries: z.array(z.string()),
+  place: z.string(),
+  place_words: z.array(z.string()),
+  footage_queries: z.array(z.string()),
+  scenes: z.array(z.object({ label: z.string(), place: z.string(), detail: z.string(), query: z.string() })),
   facebook: z.string(),
   instagram: z.string(),
   x: z.string(),
@@ -125,7 +143,7 @@ const Post = z.object({
   sources: z.array(z.string()).describe('Source URLs from the brief that the post relies on'),
 });
 
-const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
 
 function checkStop(res, step) {
   if (res.stop_reason === 'refusal') throw new Error(`Claude declined the ${step} step: ${res.stop_details?.explanation || 'no reason given'}`);
@@ -133,10 +151,9 @@ function checkStop(res, step) {
 }
 
 async function research(client, now, history) {
-  const recent = history.slice(-30).map(h => `- ${h.date}: ${h.kind}, ${h.topic}`).join('\n') || '- nothing yet, this is the first post';
+  const recent = history.filter(h => h.topic).slice(-30).map(h => `- ${h.date}: ${h.kind}, ${h.topic}`).join('\n') || '- nothing yet, this is the first post';
   const brief = env('BRIEF');
   const kind = env('KIND', kindFor(now));
-  if (!KINDS.includes(kind)) throw new Error(`Unknown KIND "${kind}". Options: ${KINDS.join(', ')}`);
   const messages = [{
     role: 'user',
     content: `Today is ${now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full' })}.
@@ -150,7 +167,7 @@ ${brief ? `\nThe owner's brief for today, which takes priority: ${brief}\n` : ''
 Choose and research today's post.`,
   }];
   // Web search runs on Anthropic's side; a long search can pause the turn, so resume it.
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
@@ -160,10 +177,12 @@ Choose and research today's post.`,
       system: RESEARCH_SYSTEM,
       tools: [
         {
-          type: 'web_search_20260209', name: 'web_search', max_uses: 20,
+          // The blog's research ran out of the old limits (20 searches, 10 fetches) on 3 and 4 December 2026.
+          type: 'web_search_20260209', name: 'web_search', max_uses: 25,
           user_location: { type: 'approximate', city: 'Hyderabad', region: 'Telangana', country: 'IN', timezone: 'Asia/Kolkata' },
         },
-        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 10, max_content_tokens: 20000 },
+        // Smaller pages per fetch keep the cost of the extra fetches about the same.
+        { type: 'web_fetch_20260209', name: 'web_fetch', max_uses: 20, max_content_tokens: 12000 },
       ],
       messages,
     });
@@ -175,10 +194,10 @@ Choose and research today's post.`,
     }
     messages.push({ role: 'assistant', content: res.content });
   }
-  throw new Error('Research step did not finish after 5 continuations');
+  throw new Error('Research step did not finish after 8 continuations');
 }
 
-async function write(client, brief) {
+async function write(client, brief, problems = []) {
   const res = await client.beta.messages.parse({
     model: MODEL,
     max_tokens: 16000,
@@ -186,62 +205,19 @@ async function write(client, brief) {
     fallbacks: 'default',
     output_config: { effort: 'medium', format: betaZodOutputFormat(Post) },
     system: WRITE_SYSTEM,
-    messages: [{ role: 'user', content: `Brief:\n\n${brief}` }],
+    messages: [{ role: 'user', content: `Brief:\n\n${brief}${problems.length ? `\n\nAn earlier version of this post had these problems; avoid them:\n- ${problems.join('\n- ')}` : ''}` }],
   });
   checkStop(res, 'writing');
   if (!res.parsed_output) throw new Error(`Claude returned no post (stop reason: ${res.stop_reason})`);
   return res.parsed_output;
 }
 
-// ---- Image card ----
-
-const xml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
-
-function wrap(text, perLine) {
-  const lines = [];
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const last = lines[lines.length - 1];
-    if (last && (last + ' ' + word).length <= perLine) lines[lines.length - 1] = last + ' ' + word;
-    else lines.push(word);
-  }
-  return lines;
-}
-
-// Brand palettes (style.css), rotated by post kind so the feed doesn't look identical every day.
-const THEMES = [
-  { bg: '#151a1c', band: '#0f6b6b', head: '#f2f4f3', kicker: '#e0b453', sub: '#9aa6a8', bandFg: '#e2f0ee' },
-  { bg: '#0f6b6b', band: '#151a1c', head: '#ffffff', kicker: '#e0b453', sub: '#e2f0ee', bandFg: '#9aa6a8' },
-  { bg: '#f7f8f7', band: '#0f6b6b', head: '#151a1c', kicker: '#c9962b', sub: '#5b6468', bandFg: '#e2f0ee' },
-];
-
 // ---- Photo ----
 
-// A free, licensed photo of the post's subject from Pixabay (PIXABAY_API_KEY) or Pexels
-// (PEXELS_API_KEY). Stock searches often return look-alikes (Death Valley for the Rann of Kutch),
-// so Claude looks at the candidates and only accepts one that really shows the place. It tries the
-// writer's searches from most specific to most general, skips photos used before, and falls back to
-// the plain brand card if nothing fits. Searches return { id, image, preview, tags, credit, url }.
-// Pixabay only returns photos tagged with every word of the search, so a search that finds nothing
-// is retried with its first words dropped ("Ha Long Bay Vietnam" -> ... -> "Vietnam").
-async function searchPixabay(query, key) {
-  const search = (q, orientation) => fetch(`https://pixabay.com/api/?${new URLSearchParams({ key, q, image_type: 'photo', orientation, safesearch: 'true', min_width: '1080', per_page: '20' })}`).then(r => r.json());
-  const words = query.split(/\s+/).filter(Boolean);
-  let hits = [];
-  for (let i = 0; i < words.length && !hits.length; i++) {
-    const q = words.slice(i).join(' ');
-    ({ hits = [] } = await search(q, 'vertical'));
-    if (hits.length < 4) ({ hits = [] } = await search(q, 'all'));
-    if (i && hits.length) console.log(`  "${query}" found nothing; using "${q}"`);
-  }
-  return hits.map(h => ({ id: `pixabay-${h.id}`, image: h.largeImageURL, preview: h.webformatURL, tags: h.tags, credit: `Photo: ${h.user} on Pixabay`, url: h.pageURL }));
-}
-
-async function searchPexels(query, key) {
-  const r = await fetch(`https://api.pexels.com/v1/search?${new URLSearchParams({ query, orientation: 'portrait', size: 'large', per_page: '15' })}`, { headers: { Authorization: key } });
-  const { photos = [] } = await r.json();
-  return photos.map(p => ({ id: p.id, image: `${p.src.original}?auto=compress&cs=tinysrgb&w=2160`, preview: p.src.medium, tags: p.alt, credit: `Photo: ${p.photographer} on Pexels`, url: p.url }));
-}
-
+// A photo of the post's subject for the still image (searches: media.js). Stock searches often return
+// look-alikes (Death Valley for the Rann of Kutch), so Claude looks at the candidates and only accepts one
+// that really shows the place. It tries the writer's searches from most specific to most general, skips
+// photos used lately, and falls back to a plain pattern if nothing fits.
 const PhotoChoice = z.object({
   reason: z.string().describe('One sentence on why this photo, or why none fits'),
   photo: z.number().int().describe('The number of the chosen photo, or 0 if none of them fits'),
@@ -261,33 +237,34 @@ async function choosePhoto(client, post, candidates) {
 Post: ${post.topic}
 Headline on the image: ${post.card.headline}
 
-Pick the photo that best suits the post. If the post is about a particular place, the photo must clearly show that place (or, failing that, an unmistakable part of the same region): someone who knows it should recognise it. A similar-looking place elsewhere is not acceptable, and neither is a photo whose tags name a different place. For general topics, any photo that fits the subject is fine. Prefer clear, attractive scenes without close-up faces, text, logos or flags. Answer 0 if none is right; we then use a plain design, which is far better than a misleading photo.` });
+Pick the photo that best suits the post. If the post is about a particular place, the photo must clearly show that place (or, failing that, an unmistakable part of the same region): someone who knows it should recognise it. But if the post is about one particular site, event or attraction (a festival and its venue, a monument, a beach, a park), the photo must show that site itself or the scenery it is known for, e.g. the white salt desert or the tent city for Rann Utsav; another landmark elsewhere in the region (a palace in Mandvi for Rann Utsav) is not acceptable. A similar-looking place elsewhere is not acceptable, and neither is a photo whose tags name a different place. Judge by what the picture shows, not by its tags: tags often only say where a photo was taken. A close-up of an animal, bird, plant, food or object shows no place, even if its tags name the right one, so reject it unless the post is about that very thing. For general topics, any photo that fits the subject is fine. Prefer clear, attractive scenes without close-up faces, text, logos or flags. Answer 0 if none is right; we then use a plain design, which is far better than a misleading photo.` });
   const res = await client.beta.messages.parse({
     model: MODEL,
     max_tokens: 4000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    output_config: { effort: 'low', format: betaZodOutputFormat(PhotoChoice) },
+    // medium, as for the Reel's scenes: at low it accepted a bird photo tagged "Kutch" for a Rann Utsav post (December 2026).
+    output_config: { effort: 'medium', format: betaZodOutputFormat(PhotoChoice) },
     messages: [{ role: 'user', content }],
   });
   const n = res.parsed_output?.photo;
   console.log(`  ${shown.length} photos checked, Claude chose ${n || 'none'}: ${res.parsed_output?.reason || res.stop_reason}`);
+  // Also in the run summary: GitHub's log viewer cuts this long step short, so these lines are often not visible there.
+  if (env('GITHUB_STEP_SUMMARY')) fs.appendFileSync(env('GITHUB_STEP_SUMMARY'), `Photo check (${shown.length} candidates): ${n ? `chose ${shown[n - 1]?.url}` : 'none fits'}. ${res.parsed_output?.reason || res.stop_reason}\n\n`);
   return n >= 1 && n <= shown.length ? shown[n - 1] : null;
 }
 
-async function findPhoto(client, post, history) {
-  const pixabay = env('PIXABAY_API_KEY'), pexels = env('PEXELS_API_KEY');
-  if (!(pixabay || pexels)) return null;
-  const used = new Set(history.map(h => h.photo).filter(Boolean));
+async function findPhoto(client, post, used) {
+  if (!hasKey()) return null;
   for (const query of post.photo_queries.slice(0, 3)) {
     try {
-      const found = (pixabay ? await searchPixabay(query, pixabay) : await searchPexels(query, pexels)).filter(x => !used.has(x.id)).slice(0, 8);
+      const found = (await searchPhotos(query)).filter(x => !used.has(x.id)).slice(0, 8);
       console.log(`Photo search "${query}": ${found.length} results`);
       const p = found.length ? await choosePhoto(client, post, found) : null;
       if (!p) { console.log(`Photo search "${query}": nothing that shows the subject`); continue; }
       const img = await fetch(p.image);
       if (!img.ok) throw new Error(`HTTP ${img.status}`);
-      return { id: p.id, buffer: Buffer.from(await img.arrayBuffer()), credit: p.credit, url: p.url, query };
+      return { ...p, buffer: Buffer.from(await img.arrayBuffer()), query };
     } catch (err) {
       console.log(`Photo search "${query}" failed: ${err.message}`);
     }
@@ -295,59 +272,7 @@ async function findPhoto(client, post, history) {
   return null;
 }
 
-// ---- Image and video ----
-
-// The design is two layers: a background (the photo, or a brand colour) and a transparent text
-// layer on top (dark fade, kicker, headline, supporting line, logo, contact band). The still image
-// combines them; the video zooms the background slowly and fades the text layer in over it.
-// Feed posts are 1080x1350 (4:5). Reels and Shorts are 1080x1920 (9:16); there the apps' own buttons
-// cover the top-right corner and the bottom ~400px, so the logo and contact band move inside that.
-async function background(photo, kind, H) {
-  if (photo) return sharp(photo.buffer).resize(1080, H, { fit: 'cover', position: sharp.strategy.attention }).jpeg({ quality: 90 }).toBuffer();
-  const t = THEMES[Math.max(0, KINDS.indexOf(kind)) % THEMES.length];
-  return sharp({ create: { width: 1080, height: H, channels: 3, background: t.bg } }).jpeg().toBuffer();
-}
-
-async function textLayer({ kicker, headline, subline }, kind, H, onPhoto) {
-  const t = onPhoto
-    ? { band: '#0f6b6b', head: '#ffffff', kicker: '#e0b453', sub: '#e2f0ee', bandFg: '#e2f0ee' }
-    : THEMES[Math.max(0, KINDS.indexOf(kind)) % THEMES.length];
-  const W = 1080, X0 = 90, tall = H > 1350;
-  let size = 96, lines;
-  do { lines = wrap(headline, Math.floor(900 / (size * 0.52))); } while (lines.length > 4 && (size -= 8) > 56);
-  const sub = wrap(subline || '', 34).slice(0, 3);
-  const logoTop = tall ? 230 : 80, bandY = tall ? H - 640 : H - 210;
-  // On a photo the text sits just above the contact band; on a plain card it is centred.
-  const subTop = (lines.length - 1) * size * 1.12 + 78; // first supporting line, below the last headline line
-  const below = sub.length ? subTop + (sub.length - 1) * 52 : (lines.length - 1) * size * 1.12;
-  const top = onPhoto ? bandY - 70 - below : 560 + (tall ? 160 : 0) - (lines.length - 1) * size * 0.55;
-  const fadeFrom = top - size - 320;
-  const shadow = onPhoto ? ' filter="url(#shadow)"' : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
-  <defs>
-    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="0.35" stop-color="#000" stop-opacity="0.55"/><stop offset="1" stop-color="#000" stop-opacity="0.85"/>
-    </linearGradient>
-    <filter id="shadow" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="6"/><feOffset dy="2"/><feComponentTransfer><feFuncA type="linear" slope="0.6"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-  </defs>
-  ${onPhoto ? `<rect y="${fadeFrom}" width="${W}" height="${H - fadeFrom}" fill="url(#fade)"/>` : ''}
-  <circle cx="${W - 165}" cy="${logoTop + 75}" r="88" fill="#ffffff"/>
-  <rect y="${bandY}" width="${W}" height="210" fill="${t.band}"/>
-  <rect x="${X0}" y="${top - size - 70}" width="90" height="6" fill="#c9962b"/>
-  <text x="${X0}" y="${top - size - 20}" font-family="Arial, 'DejaVu Sans', sans-serif" font-size="34" font-weight="700" letter-spacing="4" fill="${t.kicker}"${shadow}>${xml(kicker.toUpperCase())}</text>
-  ${lines.map((l, i) => `<text x="${X0}" y="${top + i * size * 1.12}" font-family="Georgia, 'DejaVu Serif', serif" font-size="${size}" fill="${t.head}"${shadow}>${xml(l)}</text>`).join('\n  ')}
-  ${sub.map((l, i) => `<text x="${X0}" y="${top + subTop + i * 52}" font-family="Arial, 'DejaVu Sans', sans-serif" font-size="40" fill="${t.sub}"${shadow}>${xml(l)}</text>`).join('\n  ')}
-  <text x="${X0}" y="${bandY + 90}" font-family="Arial, 'DejaVu Sans', sans-serif" font-size="40" font-weight="700" fill="#ffffff">Hyderabad Holidays Co.</text>
-  <text x="${X0}" y="${bandY + 144}" font-family="Arial, 'DejaVu Sans', sans-serif" font-size="32" fill="${t.bandFg}">hydholidays.com  ·  WhatsApp ${WHATSAPP}</text>
-</svg>`;
-  const logo = await sharp(LOGO).resize(150, 150).toBuffer();
-  return sharp(Buffer.from(svg)).composite([{ input: logo, top: logoTop, left: W - 240 }]).png().toBuffer();
-}
-
-async function renderImage(post, photo) {
-  const bg = await background(photo, post.kind, 1350);
-  return sharp(bg).composite([{ input: await textLayer(post.card, post.kind, 1350, !!photo) }]).jpeg({ quality: 90 }).toBuffer();
-}
+// ---- Music ----
 
 // Royalty-free tracks in marketing/music/*.mp3 take turns, one per day (or marketing/music.mp3).
 function pickMusic(now) {
@@ -356,27 +281,6 @@ function pickMusic(now) {
   if (tracks.length) return tracks[Math.floor(now.getTime() / 86400e3) % tracks.length];
   const one = path.join(HERE, 'music.mp3');
   return fs.existsSync(one) ? one : null;
-}
-
-// 15-second 1080x1920 video for Reels and Shorts: the photo zooms in slowly, the text fades in,
-// the music fades out at the end. Silent if there is no music.
-async function renderVideo(post, photo, now) {
-  const bg = path.join(OUT_DIR, 'video-bg.jpg'), text = path.join(OUT_DIR, 'video-text.png'), video = path.join(OUT_DIR, 'video.mp4');
-  fs.writeFileSync(bg, await background(photo, post.kind, 1920));
-  fs.writeFileSync(text, await textLayer(post.card, post.kind, 1920, !!photo));
-  const music = pickMusic(now);
-  const audio = music ? ['-stream_loop', '-1', '-i', music] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
-  execFileSync(ffmpegPath, [
-    '-y', '-loop', '1', '-i', bg, '-loop', '1', '-i', text, ...audio,
-    '-filter_complex',
-    "[0:v]scale=2160:3840,zoompan=z='min(zoom+0.00035,1.15)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=450:s=1080x1920:fps=30[bg];" +
-    '[1:v]format=rgba,fade=t=in:st=0.3:d=0.9:alpha=1[txt];' +
-    '[bg][txt]overlay=0:0,fade=t=out:st=14.2:d=0.8,format=yuv420p[v];' +
-    '[2:a]afade=t=in:st=0:d=0.5,afade=t=out:st=12.5:d=2.5[a]',
-    '-map', '[v]', '-map', '[a]', '-t', '15', '-r', '30', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
-    '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', video,
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  return video;
 }
 
 // ---- Publishing ----
@@ -519,29 +423,64 @@ const client = new Anthropic();
 const confirmed = b => (b.match(/STATUS\W*(NOT READY|READY)/i)?.[1] || '').toUpperCase() === 'READY';
 // An approved offer is already confirmed by the owner, so it is written once without research.
 const offer = readOffer(env('OFFER'));
-let brief, post;
+const kind = env('KIND', kindFor(now));
+if (!KINDS.includes(kind)) throw new Error(`Unknown KIND "${kind}". Options: ${KINDS.join(', ')}`);
+let brief, post, pkg = null, problems = [];
 if (offer) {
   brief = offerBrief(offer);
   post = await write(client, brief);
+} else if (env('PACKAGE') || (kind !== 'travel news' && !env('BRIEF'))) {
+  // The next package in turn. If its page is out of date (dates passed) or the post fails its checks twice,
+  // it is skipped for a month and the next package is tried.
+  for (const x of nextPackages(history, kind, now, env('PACKAGE'))) {
+    pkg = x;
+    brief = packageBrief(x, x.region === 'in' ? KINDS[0] : KINDS[1], now);
+    problems = [];
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      post = await write(client, brief, problems);
+      problems = post.ready ? checkPost(post, x) : [];
+      if (!post.ready || !problems.length) break;
+      console.log(`${x.name}: attempt ${attempt} has problems:\n- ${problems.join('\n- ')}`);
+    }
+    if (post.ready && !problems.length) break;
+    console.log(`${x.name}: skipped, ${post.ready ? 'the post failed its checks' : 'the page has no current dates or prices'}`);
+    history.push({ date: now.toISOString().slice(0, 10), package: x.page, skipped: true });
+  }
+} else {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    brief = await research(client, now, history);
+    post = await write(client, brief);
+    if (confirmed(brief) && post.ready) break;
+    console.log(`Attempt ${attempt}: research not confirmed${attempt === 1 ? ', researching again' : ''}`);
+  }
 }
-for (let attempt = 1; !offer && attempt <= 2; attempt++) {
-  brief = await research(client, now, history);
-  post = await write(client, brief);
-  if (confirmed(brief) && post.ready) break;
-  console.log(`Attempt ${attempt}: research not confirmed${attempt === 1 ? ', researching again' : ''}`);
-}
-const held = !(confirmed(brief) && post.ready);
-console.log(`Today: ${post.kind} · ${post.topic}${DRY_RUN ? ' · DRY RUN' : ''}${held ? ' · HELD, facts not confirmed' : ''}\n\n--- Research brief ---\n${brief}`);
+if (!post) throw new Error(`No ${kind} to post about`);
+const held = !(confirmed(brief) && post.ready) || problems.length > 0;
+console.log(`Today: ${post.kind} · ${post.topic}${pkg ? ` · ${pkg.page}, ${pkg.price}` : ''}${DRY_RUN ? ' · DRY RUN' : ''}${held ? ' · HELD, facts not confirmed' : ''}\n\n--- Brief ---\n${brief}`);
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
-const photo = await findPhoto(client, post, history);
-console.log(`Photo: ${photo ? `${photo.url} (search "${photo.query}")` : 'none that shows the subject, plain card'}`);
-const image = await renderImage(post, photo);
+const used = new Set(history.slice(-20).flatMap(h => [h.photo, ...(h.media || [])]).filter(Boolean));
+const photo = await findPhoto(client, post, used);
+console.log(`Photo: ${photo ? `${photo.url} (search "${photo.query}")` : 'none that shows the subject, plain pattern'}`);
+const scenes = await findFootage(client, MODEL, post, used, OUT_DIR);
+const clips = scenes.flatMap(s => s.clips), stills = scenes.flatMap(s => s.photos);
+console.log(`Reel:\n${scenes.map(s => `- ${s.title ? 'Title' : s.label || 'Scene'}: ${s.place} · ${[...s.clips.map(c => `clip ${c.url}`), ...s.photos.map(p => `photo ${p.url}`)].join(', ') || 'nothing that shows it'}`).join('\n')}`);
+const look = nextLook(history, now, env('STYLE', ''));
+console.log(`Design: ${lookName(look)}`);
+const image = await stillImage(post.card, photo, look);
 fs.writeFileSync(path.join(OUT_DIR, 'post.jpg'), image);
-const video = await renderVideo(post, photo, now);
+const trip = pkg?.nights.match(/(\d+)N\/(\d+)D/);
+const title = {
+  big: post.place || post.topic, small: trip ? `${trip[1]} Nights / ${trip[2]} Days` : post.card.kicker,
+  price: pkg || offer ? post.card.subline : '', cta: post.kind === 'travel news' ? 'Read the caption' : 'Full plan in the caption',
+};
+const video = await renderReel({ title, scenes, look, music: pickMusic(now), dir: OUT_DIR, out: path.join(OUT_DIR, 'video.mp4') });
 
-const link = `${SITE}/`;
-const credit = photo ? `\n\n📷 ${photo.credit}` : '';
+const link = `${SITE}/${pkg ? pkg.page : ''}`;
+const stock = clips.filter(c => !c.own), names = [...new Set(stock.map(c => c.credit).filter(Boolean))];
+const photoCredits = [...new Set([photo, ...stills].filter(Boolean).map(p => p.credit))];
+const credit = [names.length && `🎥 Video: ${names.join(', ')} on ${stock[0].site}`, photoCredits.length && `📷 ${photoCredits.join('; ')}`]
+  .filter(Boolean).map((c, i) => `${i ? '\n' : '\n\n'}${c}`).join('');
 const out = {
   facebook: `${post.facebook.trim()}\n\n${link}${credit}`,
   instagram: `${post.instagram.trim()}${credit}`,
@@ -551,7 +490,7 @@ const out = {
     description: `${post.youtube.description.trim()}\n\nPlan your trip with Hyderabad Holidays Co.\nWhatsApp ${WHATSAPP} · ${link}${credit}`,
   },
 };
-fs.writeFileSync(path.join(OUT_DIR, 'post.json'), JSON.stringify({ ...post, photo: photo && { url: photo.url, credit: photo.credit }, brief, final: out }, null, 2));
+fs.writeFileSync(path.join(OUT_DIR, 'post.json'), JSON.stringify({ ...post, design: lookName(look), photo: photo && { url: photo.url, credit: photo.credit }, clips: clips.map(c => ({ url: c.url, credit: c.credit })), brief, final: out }, null, 2));
 
 const platforms = [
   { name: 'Facebook', keys: ['FB_PAGE_ID', 'FB_PAGE_ACCESS_TOKEN'], text: out.facebook, run: () => reelOrPhoto(() => postFacebookReel(out.facebook, video), () => postFacebookPhoto(out.facebook, image)) },
@@ -567,7 +506,7 @@ const report = [];
 let failed = 0, posted = 0;
 for (const p of platforms) {
   let status;
-  if (held) status = 'held, not posted: the research could not confirm the facts';
+  if (held) status = 'held, not posted: the research could not confirm the facts, or the post failed its checks';
   else if (only.length && !only.includes(p.name.toLowerCase())) status = 'skipped, not selected for this run';
   else if (DRY_RUN) status = 'dry run, not posted';
   else if (p.keys.some(k => !env(k))) status = `skipped, missing ${p.keys.filter(k => !env(k)).join(', ')}`;
@@ -580,16 +519,18 @@ for (const p of platforms) {
 }
 
 if (posted) {
-  history.push({ date: now.toISOString().slice(0, 10), kind: post.kind, topic: post.topic, sources: post.sources, photo: photo?.id });
+  history.push({ date: now.toISOString().slice(0, 10), kind: post.kind, topic: post.topic, sources: post.sources, photo: photo?.id, media: [...clips, ...stills].map(m => m.id), look, package: pkg?.page });
   saveHistory(history);
 }
 if (env('GITHUB_STEP_SUMMARY')) {
   fs.appendFileSync(env('GITHUB_STEP_SUMMARY'), [
     `## ${post.kind}: ${post.topic}${held ? ' (HELD: facts not confirmed, nothing posted)' : ''}`,
-    `Photo: ${photo ? `${photo.url} (${photo.credit})` : 'none, plain brand card'}. Image and video: download the run's "post" artifact.`,
+    `Video clips: ${clips.map(c => c.url).join(', ') || 'none, made from photos'}. Photo: ${photo ? `${photo.url} (${photo.credit})` : 'none, plain brand card'}. Design: ${lookName(look)}. Image and video: download the run's "post" artifact.`,
     `Sources:\n${post.sources.map(s => `- ${s}`).join('\n') || '- none listed'}`,
     ...report,
     `<details><summary>Research brief</summary>\n\n${brief}\n\n</details>\n`,
   ].join('\n\n'));
 }
+// Shown as the run's annotation, so the reason is visible without opening the log.
+if (held) console.log('::error title=Post held::The facts could not be confirmed or the post failed its checks, so nothing was posted. See the research brief in the run summary.');
 if (failed || held) process.exit(1);

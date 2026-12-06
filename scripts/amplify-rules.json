@@ -1,0 +1,176 @@
+[
+  {
+    "source": "/visa.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-australia.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-canada.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-malaysia.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-schengen.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-singapore.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-thailand.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-uae.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-uk.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-usa.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/visa-vietnam.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/bali-tour-package.html",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/flights-hotels.html",
+    "target": "/hotels.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/goa-tour-package.html",
+    "target": "/goa-4n5d-tour-package.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/blog/2026-10-31-china-visa-hyderabad-apply-embassy-new-delhi.html",
+    "target": "/blog.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/blog/2026-11-04-mea-advisory-indians-france-italy-protests.html",
+    "target": "/blog.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/blog/2026-11-05-digi-yatra-international-trial-hyderabad-airport.html",
+    "target": "/blog.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/blog/2026-11-07-mha-id-rules-nepal-bhutan-travel.html",
+    "target": "/blog.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/blog/2026-11-10-new-aviation-rules-airfare-transparency-2027.html",
+    "target": "/blog.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/blog/2026-11-11-hyderabad-airport-runway-09r-cat-iii-fog.html",
+    "target": "/blog.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/blog/2026-11-13-saudi-flight-suspensions-extended-hyderabad.html",
+    "target": "/blog.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/packages/",
+    "target": "/packages.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/contact/",
+    "target": "/contact.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/about/",
+    "target": "/about.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/blog/",
+    "target": "/blog.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/hotels/",
+    "target": "/hotels.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/faq/",
+    "target": "/faq.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/pricing/",
+    "target": "/pricing.html",
+    "status": "301",
+    "condition": null
+  },
+  {
+    "source": "/<*>",
+    "target": "/404.html",
+    "status": "404",
+    "condition": null
+  }
+]
