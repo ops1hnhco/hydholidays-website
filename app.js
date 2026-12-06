@@ -246,6 +246,54 @@
     setPaused(paused);
   }
 
+  // ---- Homepage trip types: three-up carousel that steps left to right ----
+  // The five original links stay in DOM order; copies at both ends are decorative
+  // (hidden from assistive tech, not tabbable) so the loop never shows a gap or rewinds.
+  const tTrack=$('#types'),tUi=$('#types-ui');
+  if(tTrack&&tUi){
+    const orig=[...tTrack.querySelectorAll('.type')],N=orig.length;
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)'),MOVE=550,HOLD=3000;
+    const copy=a=>{const c=a.cloneNode(true);c.setAttribute('aria-hidden','true');c.tabIndex=-1;c.classList.add('tc-copy');return c};
+    tTrack.prepend(...orig.map(copy));tTrack.append(...orig.map(copy));
+    const all=[...tTrack.children];
+    const view=document.createElement('div');view.className='tc-view';view.setAttribute('role','region');view.setAttribute('aria-roledescription','carousel');view.setAttribute('aria-labelledby','types-h');
+    tTrack.before(view);view.append(tTrack);tTrack.classList.add('tc-on');tUi.hidden=false;
+    const pauseBtn=$('#types-pause');
+    let p=N,busy=false,timer=null,paused=reduce.matches,hold=false,seen=false;
+    const place=()=>{const c=all[p];tTrack.style.transform=`translateX(${view.clientWidth/2-(c.offsetLeft+c.offsetWidth/2)}px)`;
+      all.forEach((el,j)=>el.classList.toggle('is-c',j===p))};
+    // Jump between a copy and its original without any visible movement
+    const jump=k=>{tTrack.classList.add('tc-jump');p=k;place();void tTrack.offsetWidth;tTrack.classList.remove('tc-jump')};
+    const stop=()=>{clearTimeout(timer);timer=null};
+    const play=()=>{stop();if(!paused&&!hold&&seen&&!document.hidden)timer=setTimeout(()=>go(-1),HOLD)};
+    function go(d){if(busy)return;busy=true;p+=d;place();
+      setTimeout(()=>{busy=false;if(p<N)jump(p+N);else if(p>=2*N)jump(p-N);play()},reduce.matches?0:MOVE)}
+    const setPaused=v=>{paused=v;pauseBtn.textContent=v?'Play':'Pause';pauseBtn.setAttribute('aria-pressed',v);pauseBtn.setAttribute('aria-label',v?'Play trip types':'Pause trip types');play()};
+    // "Next" continues the autoplay direction: the left card moves to the centre
+    $('#types-next').addEventListener('click',()=>go(-1));
+    $('#types-prev').addEventListener('click',()=>go(1));
+    pauseBtn.addEventListener('click',()=>setPaused(!paused));
+    // Pointer hover or keyboard focus anywhere in the section holds the rotation
+    const box=tTrack.closest('.wrap');
+    box.addEventListener('mouseenter',()=>{hold=true;stop()});box.addEventListener('mouseleave',()=>{hold=box.contains(document.activeElement);play()});
+    box.addEventListener('focusin',e=>{hold=true;stop();const k=all.indexOf(e.target);if(k>=N&&k<2*N&&k!==p&&!busy){p=k;place()}});
+    box.addEventListener('focusout',e=>{if(!box.contains(e.relatedTarget)){hold=box.matches(':hover');play()}});
+    // Swipe on touch screens: right steps the same way as autoplay, left goes back
+    let sx=null,sy=0,swiped=false;
+    view.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'){sx=e.clientX;sy=e.clientY;swiped=false}});
+    view.addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;
+      if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){swiped=true;go(dx>0?-1:1)}});
+    view.addEventListener('pointercancel',()=>{sx=null});
+    view.addEventListener('click',e=>{if(swiped){e.preventDefault();swiped=false}},true);
+    // Photos load (and autoplay starts) only once the section is near the screen
+    const wake=()=>{if(seen)return;seen=true;all.forEach(a=>{const im=a.querySelector('img');if(im)im.loading='eager'});play()};
+    if('IntersectionObserver' in window)new IntersectionObserver((es,o)=>{if(es.some(x=>x.isIntersecting)){o.disconnect();wake()}},{rootMargin:'300px 0px'}).observe(view);else wake();
+    if('ResizeObserver' in window)new ResizeObserver(()=>jump(p)).observe(view);else addEventListener('resize',()=>jump(p));
+    document.addEventListener('visibilitychange',play);
+    reduce.addEventListener?.('change',()=>setPaused(reduce.matches));
+    jump(p);setPaused(paused);
+  }
+
   // ---- Reading progress bar above the header ----
   const bar=$('.progress');
   if(bar){const fillEl=bar.firstElementChild;let raf=0;

@@ -686,6 +686,154 @@ test.describe('hero carousel, floating buttons and progress bar', () => {
   });
 });
 
+test.describe('trip types carousel', () => {
+  const TYPES = [['Couples & honeymoons', 'honeymoon'], ['Europe tours', 'europe'], ['Hills & snow', 'hills'], ['Pilgrimage & heritage', 'pilgrimage'], ['Family holidays', 'family']];
+  const centre = page => page.locator('#types .type.is-c b');
+  const open = async page => {
+    await setup(page);
+    await page.goto('/');
+    await page.locator('#types').scrollIntoViewIfNeeded();
+  };
+  // Positions of the three cards in view, relative to the carousel window
+  const layout = page => page.evaluate(() => {
+    const v = document.querySelector('.tc-view').getBoundingClientRect();
+    const cards = [...document.querySelectorAll('#types .type')].map(a => ({ t: a.querySelector('b').textContent, r: a.getBoundingClientRect(), c: a.classList.contains('is-c') }))
+      .filter(x => x.r.right > v.left + 1 && x.r.left < v.right - 1);
+    return { mid: v.left + v.width / 2, left: v.left, right: v.right, cards: cards.map(x => ({ t: x.t, l: x.r.left, rt: x.r.right, mid: x.r.left + x.r.width / 2, c: x.c })) };
+  });
+
+  test('keeps the five original links, with decorative copies hidden from keyboard and screen readers', async ({ page }) => {
+    await open(page);
+    const orig = page.locator('#types .type:not(.tc-copy)');
+    await expect(orig).toHaveCount(5);
+    for (const [i, type] of ['honeymoon', 'family', 'pilgrimage', 'hills', 'europe'].entries())
+      await expect(orig.nth(i)).toHaveAttribute('href', `packages.html?type=${type}`);
+    for (const c of await page.locator('#types .tc-copy').all()) {
+      await expect(c).toHaveAttribute('aria-hidden', 'true');
+      await expect(c).toHaveAttribute('tabindex', '-1');
+    }
+    await expect(page.getByRole('button', { name: 'Pause trip types' })).toBeVisible();
+  });
+
+  test('steps left to right through all five cards and loops without a jump', async ({ page }, info) => {
+    await open(page);
+    await expect(centre(page)).toHaveText(TYPES[0][0]);
+    // Record, every frame, which card sits under the middle of the carousel
+    await page.evaluate(() => {
+      const v = document.querySelector('.tc-view'); window.__seen = [];
+      const tick = () => {
+        const r = v.getBoundingClientRect(), el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        const t = el && el.closest('.type') && el.closest('.type').querySelector('b').textContent;
+        if (t && window.__seen[window.__seen.length - 1] !== t) window.__seen.push(t);
+        window.__raf = requestAnimationFrame(tick);
+      };
+      tick();
+    });
+    const next = page.getByRole('button', { name: 'Next trip type' });
+    for (let k = 1; k <= 6; k++) {
+      const before = await layout(page);
+      const leftCard = before.cards.find(x => x.mid < before.mid - 20);
+      await next.click();
+      const want = TYPES[k % 5][0];
+      // the card on the left moves into the centre
+      expect(leftCard.t).toBe(want);
+      await expect(centre(page)).toHaveText(want);
+      await page.waitForTimeout(650);
+      const after = await layout(page);
+      const c = after.cards.find(x => x.c);
+      expect(c.t).toBe(want);
+      expect(Math.abs(c.mid - after.mid)).toBeLessThan(2);
+      // a card on each side, the centre one shown in full
+      expect(after.cards.some(x => x.mid < after.mid - 20)).toBe(true);
+      expect(after.cards.some(x => x.mid > after.mid + 20)).toBe(true);
+      expect(c.l).toBeGreaterThanOrEqual(after.left - 1);
+      expect(c.rt).toBeLessThanOrEqual(after.right + 1);
+      // at rest the centre card is always one of the real links
+      await expect(page.locator('#types .type.is-c')).not.toHaveClass(/tc-copy/);
+    }
+    const seen = await page.evaluate(() => { cancelAnimationFrame(window.__raf); return window.__seen; });
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6].map(k => TYPES[k % 5][0]));
+    if (isMobile(info)) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+  });
+
+  test('Previous goes back, and pause stops the rotation', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Previous trip type' }).click();
+    await expect(centre(page)).toHaveText('Family holidays');
+    const pause = page.locator('#types-pause');
+    await pause.click();
+    await expect(pause).toHaveAttribute('aria-pressed', 'true');
+    await expect(pause).toHaveText('Play');
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(4000);
+    await expect(centre(page)).toHaveText('Family holidays');
+  });
+
+  test('autoplays every three seconds and holds while hovered or focused', async ({ page }) => {
+    await open(page);
+    await page.mouse.move(0, 0);
+    await expect(centre(page)).toHaveText(TYPES[1][0], { timeout: 6000 });
+    await page.locator('.tc-view').hover();
+    const held = await centre(page).textContent();
+    await page.waitForTimeout(4000);
+    await expect(centre(page)).toHaveText(held);
+    // tabbing to a card brings it to the centre and keeps it there
+    await page.mouse.move(0, 0);
+    await page.locator('#types-next').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#types .type:focus')).toHaveCount(1);
+    const focused = await page.locator('#types .type:focus b').textContent();
+    await expect(centre(page)).toHaveText(focused);
+    await page.waitForTimeout(4000);
+    await expect(centre(page)).toHaveText(focused);
+  });
+
+  test('does not autoplay with reduced motion, but the buttons still work', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page);
+    await expect(page.locator('#types-pause')).toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(4000);
+    await expect(centre(page)).toHaveText(TYPES[0][0]);
+    await page.getByRole('button', { name: 'Next trip type' }).click();
+    await expect(centre(page)).toHaveText(TYPES[1][0]);
+  });
+
+  test('every card opens its original destination from the centre', async ({ page }) => {
+    for (let k = 0; k < 5; k++) {
+      await open(page);
+      await page.locator('#types-pause').click();
+      for (let j = 0; j < k; j++) { await page.locator('#types-next').click(); await page.waitForTimeout(650); }
+      await expect(centre(page)).toHaveText(TYPES[k][0]);
+      await page.locator('#types .type.is-c').click();
+      await expect(page).toHaveURL(new RegExp(`packages\\.html\\?type=${TYPES[k][1]}$`));
+    }
+  });
+
+  test('side cards are clickable too', async ({ page }) => {
+    await open(page);
+    await page.locator('#types-pause').click();
+    const l = await layout(page);
+    const right = l.cards.find(x => x.mid > l.mid + 20);
+    const box = await page.locator('.tc-view').boundingBox();
+    await page.mouse.click(Math.min(right.l + 15, box.x + box.width - 5), box.y + box.height / 2);
+    await expect(page).toHaveURL(/packages\.html\?type=family$/);
+  });
+
+  test('keeps three cards in view without sideways scrolling at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await open(page);
+    const l = await layout(page);
+    expect(l.cards).toHaveLength(3);
+    const c = l.cards.find(x => x.c);
+    expect(c.l).toBeGreaterThanOrEqual(l.left - 1);
+    expect(c.rt).toBeLessThanOrEqual(l.right + 1);
+    // each side card shows at least a 20px preview
+    expect(l.cards[0].rt - l.left).toBeGreaterThan(20);
+    expect(l.right - l.cards[2].l).toBeGreaterThan(20);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+});
+
 test.describe('mobile', () => {
   test('bottom bar offers Call, WhatsApp and a quote; on a package page it shows the price and asks about that package', async ({ page }, info) => {
     test.skip(!isMobile(info), 'phones only');

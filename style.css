@@ -251,6 +251,22 @@ form .ok{grid-column:1/-1;color:var(--accent);font-weight:600}
 @media (prefers-reduced-motion:no-preference){.type:hover img{transform:scale(1.04)}}
 @media (max-width:1060px){.types{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.types{grid-template-columns:repeat(2,minmax(0,1fr))}.type{min-height:170px}}
+/* Trip-type carousel (homepage): applied by app.js; without JS the grid above stays */
+.tc-ui{display:flex;gap:8px;align-items:center}
+.tc-ui[hidden]{display:none}
+.tc-ui button{display:inline-grid;place-items:center;min-width:44px;height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font:600 14px var(--body);padding:0 14px}
+.tc-ui button span{font-size:24px;line-height:1;margin-top:-3px}
+.tc-ui button:hover{border-color:var(--accent);color:var(--accent-strong)}
+.tc-ui button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.tc-view{overflow:hidden;padding-block:20px 36px;margin-block:-20px -36px;touch-action:pan-y}
+.types.tc-on{--tc-gap:var(--s4);display:flex;gap:var(--tc-gap);grid-template-columns:none;transition:transform .55s cubic-bezier(.4,0,.2,1);will-change:transform}
+.tc-on .type{flex:0 0 calc((100% - 2 * var(--tc-gap)) / 3);min-height:240px;background:#141b1c;transition:transform .55s cubic-bezier(.4,0,.2,1),box-shadow .55s ease}
+.tc-on .type img{opacity:.5;transition:opacity .55s ease,transform .4s}
+.tc-on .type.is-c{transform:scale(1.04);box-shadow:0 22px 40px -22px rgba(20,27,28,.6);z-index:1}
+.tc-on .type.is-c img{opacity:1}
+.tc-on.tc-jump,.tc-on.tc-jump .type,.tc-on.tc-jump .type img{transition:none}
+@media (prefers-reduced-motion:reduce){.types.tc-on,.tc-on .type,.tc-on .type img{transition:none}}
+@media (max-width:760px){.types.tc-on{--tc-gap:12px}.tc-on .type{flex-basis:70%;min-height:200px}}
 
 /* steps, why, facts */
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s5);counter-reset:s;list-style:none;margin:0;padding:0}
