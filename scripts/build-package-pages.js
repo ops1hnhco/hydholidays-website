@@ -535,13 +535,13 @@ console.log(`Built ${P.length} package pages.`);
   const between = (from, to) => { const a = app.indexOf(from), b = app.indexOf(to, a);
     if (a < 0 || b < 0) throw new Error(`app.js changed: can't find "${from}" … "${to}" for the pre-rendered cards`);
     return app.slice(a, b); };
-  const code = between('const slug=x=>', '// Traveller types') + between('const card=(', 'const fill=');
-  const C = Function(code + 'return {card,featCard,groups,first,nightsOf};')();
+  const code = between('const slug=x=>', '// Traveller types') + between('const featCard=(', 'const fill=');
+  const C = Function(code + 'return {featCard,groups,first,nightsOf};')();
   // Same rules as app.js: expired supplier offers are hidden; the full list shows India first.
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const live = P.filter(x => !(x.u && x.u < today));
   // lead (high fetch priority for the first photo) only on packages.html; on the homepage the hero photo comes first.
-  const html = (gs, lead) => gs.map((g, i) => C.card(g, C.first(g), lead && !i)).join('');
+  const html = (gs, lead) => gs.map((g, i) => C.featCard(g, C.first(g), { enq: true, lead: lead && !i })).join('');
   const put = (file, re, inner) => { const f = path.join(root, file), s = fs.readFileSync(f, 'utf8');
     if (!re.test(s)) throw new Error(`${file}: card container not found`);
     fs.writeFileSync(f, s.replace(re, (m, open, close) => open + inner + close)); };

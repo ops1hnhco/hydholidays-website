@@ -221,11 +221,11 @@ form .ok{grid-column:1/-1;color:var(--accent);font-weight:600}
 .dur button:hover{border-color:var(--ink)}
 
 /* homepage "Popular this season" cards (app.js featCard): photo-led, five rows that line up across each row of cards */
-#pkgs .pkg-f{display:flex;flex-direction:column;border-radius:18px;background:var(--surface)}
-@supports (grid-template-rows:subgrid){#pkgs .pkg-f{display:grid;grid-template-rows:subgrid;grid-row:span 5;row-gap:0}}
-#pkgs .pkg-f .art{aspect-ratio:16/10}
-#pkgs .pkg-f .art img{object-position:50% 45%}
-#pkgs .pkg-f:hover{box-shadow:var(--shadow)}
+.pkg.pkg-f{display:flex;flex-direction:column;border-radius:18px;background:var(--surface)}
+@supports (grid-template-rows:subgrid){.pkg.pkg-f{display:grid;grid-template-rows:subgrid;grid-row:span 5;row-gap:0}}
+.pkg-f .art{aspect-ratio:16/10}
+.pkg-f .art img{object-position:50% 45%}
+.pkg.pkg-f:hover{box-shadow:var(--shadow)}
 .pkg-f .f-head{padding:var(--s5) var(--s5) 0;display:flex;flex-direction:column;gap:4px}
 .pkg-f h3{font-size:clamp(1.25rem,1.15rem + .4vw,1.5rem)}
 .pkg-f .f-len{font-weight:600;font-size:15px;color:var(--ink)}
@@ -237,9 +237,9 @@ form .ok{grid-column:1/-1;color:var(--accent);font-weight:600}
 .pkg-f .f-amt span{font-size:var(--fs-small);font-weight:600;color:var(--muted);margin-right:2px}
 .pkg-f .f-amt b{font:700 26px/1.2 var(--body)}
 .pkg-f .f-basis{font-size:var(--fs-small);color:var(--muted);line-height:1.4}
-.pkg-f .f-go{margin:var(--s4) var(--s5) var(--s5)}
+.pkg-f .f-acts{padding:var(--s4) var(--s5) var(--s5)}
 @supports not (grid-template-rows:subgrid){.pkg-f .f-price{margin-top:auto}}
-@media (max-width:420px){.pkg-f .f-head{padding:var(--s4) var(--s4) 0}.pkg-f .f-opts{padding:var(--s3) var(--s4) 0}.pkg-f .f-price{margin:var(--s3) var(--s4) 0;padding-top:var(--s3)}.pkg-f .f-go{margin:var(--s3) var(--s4) var(--s4)}}
+@media (max-width:420px){.pkg-f .f-head{padding:var(--s4) var(--s4) 0}.pkg-f .f-opts{padding:var(--s3) var(--s4) 0}.pkg-f .f-price{margin:var(--s3) var(--s4) 0;padding-top:var(--s3)}.pkg-f .f-acts{padding:var(--s3) var(--s4) var(--s4)}}
 
 /* traveller types */
 .types{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s4)}
@@ -351,20 +351,69 @@ details.itin{border:1px solid var(--line);border-radius:var(--r-sm);padding:4px 
 details.itin summary{cursor:pointer;font-weight:600;padding:10px 0}
 
 /* packages listing page */
-.listing{display:grid;grid-template-columns:260px minmax(0,1fr);gap:var(--s6);align-items:start}
-.filters{position:sticky;top:calc(84px + env(safe-area-inset-top,0px));display:grid;grid-template-columns:1fr;gap:var(--s5);align-content:start}
-.filters .btn{justify-self:start}
-.filters fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
-.filters legend{font-weight:700;font-size:var(--fs-small);margin-bottom:6px;padding:0}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{position:relative}
-.chip input{position:absolute;opacity:0;width:1px;height:1px}
-.chip span{display:inline-flex;align-items:center;min-height:38px;padding:6px 14px;border:1.5px solid var(--line);border-radius:999px;font:600 14px var(--body);color:var(--ink);background:var(--surface);cursor:pointer}
-.chip input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.chip input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
-.listbar{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s4)}
-.listbar select{width:auto;min-width:200px}
+/* sidebar (Duration, Trip type): white panel, radio rows, sticky below the header and scrollable on short screens */
+.listing{display:grid;grid-template-columns:232px minmax(0,1fr);gap:var(--s6);align-items:start}
+.filters{position:sticky;top:calc(84px + env(safe-area-inset-top,0px));max-height:calc(100vh - 100px - env(safe-area-inset-top,0px));overflow:auto;overscroll-behavior:contain;
+  display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--s2) var(--s3) var(--s3)}
+.f-top{display:flex;align-items:center;gap:var(--s2);min-height:44px;padding:0 4px}
+.f-title{font:700 16px/1.2 var(--body);letter-spacing:0;margin-right:auto}
+.f-title:focus{outline:none}
+.f-clear{background:none;border:0;color:var(--accent);font:600 14px var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;padding:0 4px}
+.f-clear:hover{color:var(--accent-strong)}
+.f-close,.f-foot{display:none}
+.f-group{border:0;border-top:1px solid var(--line);margin:0;padding:var(--s3) 0 var(--s2);min-width:0}
+.f-group legend{float:left;width:100%;padding:0 6px 6px;font:700 12px/1.3 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.f-opt{clear:both;display:flex;flex-direction:row;justify-content:flex-start;text-align:left;align-items:center;gap:10px;min-height:44px;padding:8px 8px;border-radius:10px;font:500 15px/1.3 var(--body);color:var(--ink);cursor:pointer}
+.f-opt:hover{background:var(--sand)}
+.f-opt:has(input:checked){background:var(--accent-soft);color:var(--accent-strong);font-weight:600}
+.f-opt input,.seg input{width:18px;height:18px;min-height:0;margin:0;padding:0;flex:none;accent-color:var(--accent);cursor:pointer}
+
+/* results toolbar: All / Domestic / International, Filters (phones), sort and the count */
+.listbar{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s4)}
+.lb-tools{display:flex;gap:8px;align-items:center;margin-left:auto}
+.listbar select{width:auto;min-width:200px;min-height:44px;padding-block:8px}
+.listbar .count{flex-basis:100%;order:3}
 .count{font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:4px;margin:0;gap:2px;min-width:0}
+.seg label{position:relative;display:block;font:inherit}
+.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px 16px;border-radius:999px;font:600 14px var(--body);color:var(--ink);white-space:nowrap}
+.seg label:hover span{background:var(--sand)}
+.seg input:checked+span{background:var(--accent);color:var(--on-accent)}
+.seg input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.filters-toggle{display:none;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:600 14px var(--body);cursor:pointer}
+.filters-toggle:hover{border-color:var(--accent)}
+.fcount{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:12px}
+/* active filters as removable chips above the grid */
+.achips{display:flex;flex-wrap:wrap;gap:8px}
+.achips:not(:empty){margin:calc(-1 * var(--s2)) 0 var(--s4)}
+.achip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px 6px 14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:999px;background:var(--accent-soft);color:var(--accent-strong);font:600 14px var(--body);cursor:pointer}
+.achip:hover{border-color:var(--accent)}
+
+/* package cards on this page: as many columns as fit at about 280px or more (3 beside the sidebar on desktop) */
+.listing .pkgs#pkgs-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,272px),1fr))}
+.pkg-f .f-acts{display:flex;flex-direction:column;align-items:stretch}
+.pkg-f .f-enq{align-self:center;background:none;border:0;color:var(--accent);font:600 14px var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;padding:0 12px;margin:4px 0 -10px}
+.pkg-f .f-enq:hover{color:var(--accent-strong)}
+
+/* phones and tablets: the sidebar becomes a full-screen panel opened by the Filters button */
+@media (max-width:900px){
+  .listing{grid-template-columns:1fr}
+  .filters{display:none}
+  .filters.open{display:flex;flex-direction:column;position:fixed;inset:0;z-index:60;max-height:none;border:0;border-radius:0;padding:0;background:var(--bg)}
+  .filters.open .f-top{position:sticky;top:0;padding:max(8px,env(safe-area-inset-top)) var(--gutter) 8px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .filters.open .f-title{font-size:18px}
+  .filters.open .f-close{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+  .filters.open .f-body{flex:1;overflow:auto;padding:var(--s2) var(--gutter)}
+  .filters.open .f-group:first-child{border-top:0}
+  .filters.open .f-foot{display:block;padding:var(--s3) var(--gutter) max(var(--s3),env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
+  .filters.open .f-foot .btn{width:100%}
+  .filters-toggle{display:inline-flex}
+  html.f-lock{overflow:hidden}
+}
+@media (max-width:560px){.seg{display:flex;width:100%}.seg label{flex:1}.seg span{padding:6px 10px}.lb-tools{margin-left:0;width:100%}.lb-tools select{flex:1;min-width:0}}
+/* narrow phones: the sort menu gets its own row so its label is never cut off */
+@media (max-width:420px){.lb-tools{flex-wrap:wrap}.lb-tools select{flex:1 1 100%}}
 .empty{padding:var(--s6);text-align:left}
 .pkg-index{margin-top:var(--s6);border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:var(--s4) var(--s5)}
 .pkg-index summary{cursor:pointer;font-weight:600;min-height:28px}
@@ -373,8 +422,6 @@ details.itin summary{cursor:pointer;font-weight:600;padding:10px 0}
 .pkg-index li{break-inside:avoid;padding:6px 0;border-bottom:1px solid var(--line)}
 .pkg-index a{color:var(--accent);font-weight:500}
 .pkg-index small{color:var(--muted);white-space:nowrap}
-.filters-toggle{display:none}
-@media (max-width:900px){.listing{grid-template-columns:1fr}.filters{position:static;display:none;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--s4)}.filters.open{display:grid}.filters-toggle{display:inline-flex}}
 .sres{margin:0 0 var(--s6)}
 .search-note h2{margin:0 0 6px;font-size:var(--fs-h2)}
 .search-note .card{margin-top:var(--s3)}

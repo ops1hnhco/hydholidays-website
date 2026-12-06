@@ -104,30 +104,25 @@
   if(m&&n){m.addEventListener('click',()=>{const o=n.classList.toggle('open');m.setAttribute('aria-expanded',o);m.textContent=o?'Close':'Menu'});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&n.classList.contains('open')){n.classList.remove('open');m.setAttribute('aria-expanded','false');m.textContent='Menu';m.focus()}})}
 
-  // ---- Package cards: packages with the same grp share one card with a duration switch ----
-  // lead: the first card on the packages page, whose photo is the largest thing on a phone screen; it loads first.
-  // (Not on the homepage, where the hero photo comes first.)
-  const card=(g,k=0,lead=false)=>{const x=g[k],img=imgSrc(x),sc=startCity(x);
-    return `<article class="pkg"${g.length>1?` data-grp="${esc(x.grp)}"`:''} data-n="${esc(x.n)}"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${img?`<img src="${img}" alt="" width="800" height="450" ${lead?'fetchpriority="high"':'loading="lazy"'} decoding="async">`:''}<span class="badge">${x.d} · ${x.r==='in'?'India':'International'}</span></a>
-<div class="body"><h3><a href="${slug(x)}">${esc(x.grp||x.n)}</a></h3>${sc?`<p class="where">Starts in ${esc(sc)}${g.length>1?'':` · ${x.d.replace('N/',' nights / ').replace('D',' days')}`}</p>`:''}
-${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${esc(x.grp)}">${g.map((v,j)=>`<button type="button" data-v="${j}" aria-pressed="${j===k}">${v.d} <small>${money(v)}</small></button>`).join('')}</div>`:''}
-<ul class="hl">${x.t.slice(0,4).map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
-<div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a><button type="button" class="btn ghost enq-btn" data-enq="${esc(x.n)}">Enquire</button></div></div></div></article>`};
-  // Homepage "Popular this season" card: photo (no text on it), destination, length in words, route, durations,
-  // price with its basis, one action. Its parts sit in five rows that line up across a row of cards (style.css).
-  const featCard=(g,k=0)=>{const x=g[k],img=imgSrc(x),len=x.d.replace(/^(\d+)N\/(\d+)D$/,(m,n,d)=>`${n} night${n==='1'?'':'s'} / ${d} day${d==='1'?'':'s'}`);
-    return `<article class="pkg pkg-f"${g.length>1?` data-grp="${esc(x.grp)}"`:''} data-n="${esc(x.n)}" data-r="${x.r}"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${img?`<img src="${img}" alt="" width="800" height="450" loading="lazy" decoding="async">`:''}</a>
+  // ---- Package cards (homepage "Popular this season" and the Packages page) ----
+  // Packages with the same grp share one card with a duration switch. Photo (no text on it), destination, length in
+  // words, route, durations, price with its basis, then View itinerary. The parts sit in five rows that line up
+  // across a row of cards (style.css .pkg-f).
+  // o.enq: add the secondary Enquire link (Packages page). o.lead: the page's first card, whose photo is the largest
+  // thing on a phone screen, loads first (not on the homepage, where the hero photo comes first).
+  const featCard=(g,k=0,o={})=>{const x=g[k],img=imgSrc(x),len=x.d.replace(/^(\d+)N\/(\d+)D$/,(m,n,d)=>`${n} night${n==='1'?'':'s'} / ${d} day${d==='1'?'':'s'}`);
+    return `<article class="pkg pkg-f"${g.length>1?` data-grp="${esc(x.grp)}"`:''} data-n="${esc(x.n)}" data-r="${x.r}" data-nights="${nightsOf(x)}"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${img?`<img src="${img}" alt="" width="800" height="450" ${o.lead?'fetchpriority="high"':'loading="lazy"'} decoding="async">`:''}</a>
 <div class="f-head"><h3><a href="${slug(x)}">${esc(x.grp||x.n)}</a></h3><p class="f-len">${len}</p>${x.t.length?`<p class="f-route">${x.t.slice(0,4).map(esc).join(' · ')}</p>`:''}</div>
 <div class="f-opts">${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${esc(x.grp)}">${g.map((v,j)=>`<button type="button" data-v="${j}" aria-pressed="${j===k}">${v.d}</button>`).join('')}</div>`:''}</div>
 <div class="f-price"><p class="f-amt"><span>From</span> <b>${money(x)}</b></p><p class="f-basis">${esc(basis(x))}</p></div>
-<a class="btn f-go" href="${slug(x)}">View itinerary<span class="sr-only">: ${esc(x.n)}, ${x.d}</span></a></article>`};
+<div class="f-acts"><a class="btn f-go" href="${slug(x)}">View itinerary<span class="sr-only">: ${esc(x.n)}, ${x.d}</span></a>${o.enq?`<button type="button" class="f-enq" data-enq="${esc(x.n)}">Enquire<span class="sr-only"> about ${esc(x.n)}, ${x.d}</span></button>`:''}</div></article>`};
   const groups=list=>{const out=[],seen={};list.forEach(x=>{if(!x.grp)return out.push([x]);if(!seen[x.grp])out.push(seen[x.grp]=[]);seen[x.grp].push(x)});out.forEach(g=>g.sort((a,b)=>nightsOf(a)-nightsOf(b)));return out};
   // Cards open on the shortest duration with the standard price basis (not a group-only price).
   const first=g=>Math.max(0,g.findIndex(x=>!x.b));
-  const fill=(el,list,lim=99,mk=card)=>{el.innerHTML=groups(list).slice(0,lim).map(g=>mk(g,first(g))).join('')};
+  const fill=(el,list,lim=99)=>{el.innerHTML=groups(list).slice(0,lim).map(g=>featCard(g,first(g))).join('')};
   document.addEventListener('click',e=>{const b=e.target.closest('.dur [data-v]');if(!b)return;const a=b.closest('.pkg');
     const all=a.closest('[data-list]');const pool=all&&all._list?all._list:P;
-    const g=groups(pool.filter(x=>x.grp===a.dataset.grp))[0];const t=document.createElement('div');t.innerHTML=(a.classList.contains('pkg-f')?featCard:card)(g,+b.dataset.v);
+    const g=groups(pool.filter(x=>x.grp===a.dataset.grp))[0];const t=document.createElement('div');t.innerHTML=featCard(g,+b.dataset.v,{enq:!!a.querySelector('.f-enq')});
     a.replaceWith(t.firstElementChild);document.querySelector(`.pkg[data-n="${CSS.escape(g[+b.dataset.v].n)}"] .dur [data-v="${b.dataset.v}"]`)?.focus()});
 
   // A package card opened, and from which list
@@ -140,7 +135,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   const showFeat=t=>{if(!feat)return;const r=t==='i'?'intl':'in',want=(feat.dataset['featured'+t.toUpperCase()]||'').split('|').filter(Boolean);
     const pool=P.filter(x=>x.r===r);
     const list=want.length?pool.filter(x=>want.includes(x.grp||x.n)).sort((a,b)=>want.indexOf(a.grp||a.n)-want.indexOf(b.grp||b.n)):pool;
-    fill(feat,list,+feat.dataset.limit||6,featCard);feat.dataset.t=t;
+    fill(feat,list,+feat.dataset.limit||6);feat.dataset.t=t;
     if(featAll){featAll.href='packages.html?r='+r;featAll.textContent=t==='i'?'All international packages':'All India packages'}};
   if(feat&&!$('#qs'))showFeat('d');
 
@@ -148,8 +143,12 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
   const lst=$('#pkgs-list');
   if(lst){
     const form=$('#filters'),cnt=$('#count'),note=$('#snote'),sortSel=$('#sort');
+    const reset=$('#reset'),chips=$('#achips'),fcount=$('#fcount'),fshow=$('#fshow');
+    // Chip text for an active filter: the label of its option in the sidebar
+    const label=(k,v)=>{const el=[...form.elements].find(e=>e.name===k&&e.value===v);return el?el.closest('label').textContent.trim():v};
     const sp=new URLSearchParams(location.search);
-    const set=(name,v)=>{const el=form.querySelector(`[name="${name}"][value="${CSS.escape(v||'')}"]`);if(el)el.checked=true};
+    // The region radios sit in the results toolbar but belong to this form (form="filters"), so look them up through form.elements.
+    const set=(name,v)=>{const el=[...form.elements].find(e=>e.name===name&&e.value===(v||''));if(el)el.checked=true};
     set('r',sp.get('r')||({'#domestic':'in','#international':'intl'})[location.hash]||'');set('dur',sp.get('dur')||'');set('type',sp.get('type')||'');if(sp.get('sort'))sortSel.value=sp.get('sort');
     const q=(sp.get('q')||'').trim();
     const qWords=q.toLowerCase().replace(/\(.*?\)/g,' ').split(/[^a-z]+/).filter(w=>w.length>2&&!['and','the','tour','trip','package','packages'].includes(w));
@@ -172,8 +171,14 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       // Keep the pre-rendered cards when they already show this list: rebuilding them repaints the largest photo
       // late and slows the page's Largest Contentful Paint on phones.
       const same=!push&&[...lst.children].map(a=>a.dataset.n).join('|')===gs.map(g=>g[first(g)].n).join('|');
-      lst._list=list;if(!same)lst.innerHTML=gs.map((g,i)=>card(g,first(g),!i)).join('');
+      lst._list=list;if(!same)lst.innerHTML=gs.map((g,i)=>featCard(g,first(g),{enq:true,lead:!i})).join('');
       cnt.textContent=gs.length?`${gs.length} destination${gs.length>1?'s':''}, ${list.length} package${list.length>1?'s':''}`:'No packages match';
+      // Clear all only while a filter is on; active Duration / Trip type filters as removable chips; counts for phones
+      const on=['dur','type'].filter(k=>f[k]);
+      if(reset)reset.hidden=!(f.r||f.dur||f.type);
+      if(chips)chips.innerHTML=on.map(k=>`<button type="button" class="achip" data-k="${k}">${esc(label(k,f[k]))}<span class="sr-only">: remove this filter</span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`).join('');
+      if(fcount){fcount.hidden=!on.length;fcount.textContent=on.length}
+      if(fshow)fshow.textContent=gs.length?`Show ${gs.length} destination${gs.length>1?'s':''}`:'No packages match: close';
       const place=esc(q);
       // Month and travellers from the homepage don't narrow the list; say that they go into the enquiry instead.
       const mo=/^\d{4}-\d{2}$/.test(sp.get('m')||'')?new Date(sp.get('m')+'-01T00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}):'';
@@ -187,9 +192,23 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       const h=$('.pagehead h1');if(h)h.textContent=q?`${q} tour packages from Hyderabad`:'Holiday packages from Hyderabad';
     };
     const filtered=()=>{const f=Object.fromEntries(new FormData(form));track('filter_apply',{region:f.r||'all',duration:f.dur||'any',trip_type:f.type||'all',sort:sortSel.value,page_path:location.pathname})};
-    form.addEventListener('change',()=>{render(true);filtered()});sortSel.addEventListener('change',()=>{render(true);filtered()});
-    $('#reset')?.addEventListener('click',()=>{form.reset();sortSel.value='rec';history.replaceState(null,'',location.pathname+(q?'?q='+encodeURIComponent(q):''));render(true)});
-    $('#ftoggle')?.addEventListener('click',e=>{const o=form.classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',o)});
+    // Controls inside the form and the toolbar's region radios (outside it, but in the form) both filter
+    document.addEventListener('change',e=>{if(e.target.form===form){render(true);filtered()}});sortSel.addEventListener('change',()=>{render(true);filtered()});
+    reset?.addEventListener('click',()=>{form.reset();sortSel.value='rec';history.replaceState(null,'',location.pathname+(q?'?q='+encodeURIComponent(q):''));render(true);(form.querySelector('input:checked')||form).focus()});
+    chips?.addEventListener('click',e=>{const b=e.target.closest('.achip');if(!b)return;set(b.dataset.k,'');render(true);filtered();
+      (chips.querySelector('.achip')||$('#count')).focus?.()});
+    // Phones and tablets (900px and below): the filters open as a full-screen panel over the page
+    const tog=$('#ftoggle'),small=matchMedia('(max-width:900px)');
+    const openF=o=>{form.classList.toggle('open',o);tog?.setAttribute('aria-expanded',o);document.documentElement.classList.toggle('f-lock',o);
+      if(o){form.setAttribute('role','dialog');form.setAttribute('aria-modal','true')}else{form.removeAttribute('role');form.removeAttribute('aria-modal')}
+      // everything outside the panel is inert while it is open
+      for(let n=form;n.parentElement&&n!==document.body;n=n.parentElement)for(const s of n.parentElement.children)if(s!==n&&s.tagName!=='SCRIPT')s.inert=o;
+      if(o)$('#f-title')?.focus();};
+    tog?.addEventListener('click',()=>openF(true));
+    $('#fclose')?.addEventListener('click',()=>{openF(false);tog?.focus()});
+    fshow?.addEventListener('click',()=>{openF(false);tog?.focus();$('#count')?.scrollIntoView({block:'start'})});
+    form.addEventListener('keydown',e=>{if(e.key==='Escape'&&form.classList.contains('open')){openF(false);tog?.focus()}});
+    small.addEventListener('change',()=>{if(!small.matches&&form.classList.contains('open'))openF(false)});
     render(false);
   }
 
@@ -244,7 +263,7 @@ ${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${es
       const target=document.querySelector('.skip')||document.body;setTimeout(()=>{(document.querySelector('header .brand')||target).focus({preventScroll:true})},matchMedia('(prefers-reduced-motion: reduce)').matches?0:500)})}
   // The floating buttons step aside while they would cover a form control (search, filters, enquiry fields)
   const mb=$('.mbar');
-  if(mb){let raf=0;const ctl='form input:not([type=hidden]):not(.hp),form select,form textarea,form button,.filters .chip';
+  if(mb){let raf=0;const ctl='form input:not([type=hidden]):not(.hp),form select,form textarea,form button,.filters .f-opt,.seg label';
     // Phones have a bottom bar with its own space (body padding), so it never needs to step aside
     const check=()=>{raf=0;mb.classList.remove('dodge');if(matchMedia('(max-width:700px)').matches)return;const r=mb.getBoundingClientRect(),pad=8;
       const hit=[...document.querySelectorAll(ctl)].some(el=>{if(el.closest('dialog'))return false;const c=el.getBoundingClientRect();return c.width&&c.right>r.left-pad&&c.left<r.right+pad&&c.bottom>r.top-pad&&c.top<r.bottom+pad});

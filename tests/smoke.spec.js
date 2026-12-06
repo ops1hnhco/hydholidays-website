@@ -196,9 +196,83 @@ test.describe('finding a trip', () => {
     await page.locator('.pk-glance').getByRole('button', { name: 'Get a quote' }).click();
     await expect(page.locator('#dq-title')).toHaveText('Kashmir Highlights · 5N/6D');
     await page.locator('#dq-close').click();
-    // Packages page cards: each duration button shows its starting price
+  });
+
+  test('packages page: catalogue, toolbar region, Clear all, chips and the duration switch', async ({ page }, info) => {
+    const sent = await setup(page);
     await page.goto('/packages.html');
-    await expect(page.locator('#pkgs-list .pkg[data-grp="Kashmir"] .dur button').first()).toHaveText(/^4N\/5D ₹[\d,]+$/);
+    const cards = page.locator('#pkgs-list .pkg');
+    expect(await cards.count()).toBeGreaterThan(40);
+    await expect(page.locator('#count')).toHaveText(/^\d+ destinations, \d+ packages$/);
+    await expect(page.locator('#reset')).toBeHidden();
+    await expect(page.locator('#pkgs-list .badge')).toHaveCount(0);
+    // A card with several durations: switching updates length, route, price, basis and link together
+    const k = page.locator('#pkgs-list .pkg[data-grp="Kerala"]');
+    await expect(k.locator('.f-len')).toHaveText('4 nights / 5 days');
+    await k.getByRole('button', { name: '6N/7D' }).click();
+    await expect(k.locator('.f-len')).toHaveText('6 nights / 7 days');
+    await expect(k.locator('.f-route')).toContainText('Kovalam');
+    await expect(k.locator('.f-amt b')).toHaveText('₹14,875');
+    await expect(k.locator('.f-go')).toHaveAttribute('href', 'kerala-6n7d-tour-package.html');
+    // The enquiry stays on the card as a secondary link, for the chosen duration
+    await k.getByRole('button', { name: /Enquire/ }).click();
+    await expect(page.locator('#dq-title')).toHaveText('Kerala with Kovalam · 6N/7D');
+    await page.locator('#dq-close').click();
+    expect(sent.length).toBe(0);
+    // Trip type filter: a removable chip appears, Clear all shows
+    if (isMobile(info)) await page.getByRole('button', { name: 'Filters' }).click();
+    await page.locator('label.f-opt', { hasText: 'Family' }).click();
+    if (isMobile(info)) { await expect(page.locator('#fshow')).toHaveText(/^Show \d+ destinations?$/); await page.locator('#fshow').click(); }
+    await expect(page).toHaveURL(/type=family/);
+    await expect(page.locator('.achip')).toHaveText(/Family/);
+    if (!isMobile(info)) await expect(page.locator('#reset')).toBeVisible();
+    await page.locator('.achip').click();
+    await expect(page).not.toHaveURL(/type=/);
+    await expect(page.locator('.achip')).toHaveCount(0);
+    // Domestic in the toolbar
+    await page.locator('.seg label', { hasText: 'Domestic' }).click();
+    expect(new Set(await cards.evaluateAll(a => a.map(x => x.dataset.r)))).toEqual(new Set(['in']));
+  });
+
+  test('packages page on phones: filter panel opens, closes with Escape and Show results, and fits 320px', async ({ page }, info) => {
+    test.skip(!isMobile(info), 'phones only');
+    await setup(page);
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto('/packages.html');
+    await expect(page.locator('#filters')).toBeHidden();
+    await expect(page.locator('#count')).toBeVisible();
+    await expect(page.locator('#sort')).toBeVisible();
+    const tog = page.locator('#ftoggle');
+    await tog.click();
+    await expect(page.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+    await expect(tog).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('main .results')).toHaveJSProperty('inert', true);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#filters')).toBeHidden();
+    await expect(tog).toBeFocused();
+    await tog.click();
+    await page.getByRole('button', { name: 'Close filters' }).click();
+    await expect(page.locator('#filters')).toBeHidden();
+    // Long names wrap; nothing scrolls sideways
+    await page.goto('/packages.html?r=intl&sort=days');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const wide = await page.locator('#pkgs-list .pkg').evaluateAll(a => a.filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.dataset.n));
+    expect(wide).toEqual([]);
+  });
+
+  test('packages page on desktop: three columns beside the sidebar, prices and actions aligned', async ({ page }, info) => {
+    test.skip(isMobile(info), 'desktop only');
+    await setup(page);
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto('/packages.html');
+    const row = await page.locator('#pkgs-list .pkg').evaluateAll(a => a.slice(0, 3).map(x => ({ top: Math.round(x.getBoundingClientRect().top),
+      price: Math.round(x.querySelector('.f-price').getBoundingClientRect().top), go: Math.round(x.querySelector('.f-go').getBoundingClientRect().top) })));
+    expect(new Set(row.map(r => r.top)).size).toBe(1);
+    expect(new Set(row.map(r => r.price)).size).toBe(1);
+    expect(new Set(row.map(r => r.go)).size).toBe(1);
+    const side = await page.locator('#filters').boundingBox();
+    expect(side.width).toBeGreaterThanOrEqual(220);
+    expect(side.width).toBeLessThanOrEqual(240);
   });
 
   test('"Popular this season" cards: photo, length, route, price with basis and one action that follow the duration', async ({ page }) => {
@@ -289,15 +363,17 @@ test.describe('finding a trip', () => {
     await setup(page);
     await page.goto('/packages.html');
     if (isMobile(info)) await page.getByRole('button', { name: 'Filters' }).click();
-    await page.locator('label.chip', { hasText: 'Up to 4 nights' }).click();
-    await page.locator('label.chip', { hasText: 'International' }).click();
+    await page.locator('label.f-opt', { hasText: 'Up to 4 nights' }).click();
+    if (isMobile(info)) await page.locator('#fshow').click();
+    await page.locator('.seg label', { hasText: 'International' }).click();
     await expect(page).toHaveURL(/r=intl/);
     await expect(page).toHaveURL(/dur=short/);
-    const badges = await page.locator('#pkgs-list .badge').allTextContents();
-    expect(badges.length).toBeGreaterThan(0);
-    for (const b of badges) expect(parseInt(b, 10), b).toBeLessThanOrEqual(4);
+    const nights = await page.locator('#pkgs-list .pkg').evaluateAll(a => a.map(x => +x.dataset.nights));
+    expect(nights.length).toBeGreaterThan(0);
+    for (const n of nights) expect(n).toBeLessThanOrEqual(4);
     await page.reload();
     await expect(page.locator('input[name=dur][value=short]')).toBeChecked();
+    await expect(page.locator('input[name=r][value=intl]')).toBeChecked();
     await page.goto('/packages.html?q=Maldives');
     await expect(page.locator('#empty')).toBeVisible();
     await page.locator('#empty-enq').click();
