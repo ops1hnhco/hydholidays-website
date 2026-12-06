@@ -42,6 +42,29 @@ chat with +91 70750 40406 with the visitor's questions filled in.
 - Limits: 20 visitor messages per chat, 40 messages per hour per visitor (best effort). Each message costs a fraction
   of a rupee with Haiku. Links in replies are checked against real pages before they're shown.
 
+## Live chat and visitor alerts
+When somebody opens the website, the **Live Desk** app on our phones shows an alert. We can see who is on the site
+(city, page, how they found us, device) and chat with them; our message pops up on the page they are reading.
+- `live-chat.js` (loaded by `app.js` on every page) reports the visit to `api/visitor.js` and shows the chat box.
+  It shows nothing until live chat is set up.
+- The app is in `desk/`, served only by Vercel at https://hydholidays-website.vercel.app/desk/; its backend is `api/desk.js`.
+- One alert per visit (30 minutes away starts a new visit). Known bots are skipped. At most 60 arrival alerts in
+  10 minutes. Each device can turn arrival alerts off; chat messages always alert.
+- Chats and visit details are deleted 30 days after the visitor's last visit (`KEEP_DAYS` in `api/_live.js`; the
+  privacy policy says 30 days too).
+
+Setup, once:
+1. Vercel → the project → **Storage** → create an **Upstash Redis** database and connect it to Production.
+   It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+2. Settings → Environment Variables: add `DESK_PASSWORD` (a long password). Check `ALLOWED_ORIGINS` has
+   `https://www.hydholidays.com` and `https://hydholidays.com`. Redeploy.
+3. On each phone open https://hydholidays-website.vercel.app/desk/ and sign in. Android (Chrome): menu → **Install app**.
+   iPhone (iOS 16.4 or later, Safari): Share → **Add to Home Screen**, then open it from the home screen.
+   Tap **Turn on alerts**, then Settings → **Send a test alert**.
+4. Open https://www.hydholidays.com/?hh_staff=1 once in each browser we use, so our own visits don't alert.
+
+Changing `DESK_PASSWORD` signs every device out and stops its alerts until it signs in again.
+
 ## Social media agent
 A daily GitHub Actions job researches, writes, designs and posts travel content (package ideas, travel news) to Facebook, Instagram, X and YouTube Shorts.
 Setup: `marketing/README.md`.
