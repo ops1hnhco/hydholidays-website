@@ -103,6 +103,10 @@
   if(top){const t=()=>top.classList.toggle('show',scrollY>500);addEventListener('scroll',t,{passive:true});t();
     top.addEventListener('click',e=>{e.preventDefault();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})})}
 
+  // Live chat and visitor alerts (live-chat.js), loaded on every page that has app.js.
+  const me=document.currentScript;
+  if(me){const s=document.createElement('script');s.src=new URL('live-chat.js',me.src).href;s.async=true;document.body.appendChild(s)}
+
   const WA='https://wa.me/917075040406?text=';
   // Floating WhatsApp buttons open with a message naming the page, so the team knows what the visitor was reading.
   const h1=$('h1');
