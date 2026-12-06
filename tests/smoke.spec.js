@@ -149,6 +149,57 @@ test.describe('finding a trip', () => {
     await expect(page.locator('#pkgs .pkg').first().locator('h3')).toHaveText('Thailand');
   });
 
+  test('every international destination sold is in the homepage list', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'International' }).click();
+    const opts = await page.locator('#qs-to option').allTextContents();
+    for (const d of ['Europe', 'Thailand', 'Singapore', 'Bali', 'Dubai & Abu Dhabi', 'Vietnam', 'Turkey']) expect(opts).toContain(d);
+    await page.selectOption('#qs-to', 'Dubai & Abu Dhabi');
+    await page.getByRole('button', { name: 'Find packages' }).click();
+    await expect(page.locator('#pkgs-list .pkg h3')).toHaveText(['Dubai & Abu Dhabi']);
+  });
+
+  test('search matches whole words and prefers packages that match every word', async ({ page }) => {
+    await setup(page);
+    await page.goto('/packages.html?q=Agra');
+    await expect(page.locator('#pkgs-list .pkg h3')).toHaveText(['Golden Triangle']);
+    await page.goto('/packages.html?q=Goa%20Paris');
+    // No trip covers both: Goa and the tours that visit Paris are shown, with a note saying so; nothing else.
+    const names = await page.locator('#pkgs-list .pkg h3').allTextContents();
+    expect(names).toContain('Goa');
+    expect(names).not.toContain('Kerala');
+    await expect(page.locator('#snote')).toContainText('No single package includes all of these');
+    await page.goto('/packages.html?q=Sikkim%20%26%20Darjeeling');
+    await expect(page.locator('#snote')).not.toContainText('No single package');
+    await page.goto('/packages.html?q=Munnar');
+    expect(await page.locator('#pkgs-list .pkg h3').allTextContents()).toContain('Kerala');
+    await page.goto('/packages.html?q=Somewhere');
+    await expect(page.locator('#empty')).toBeVisible();
+  });
+
+  test('every destination in the homepage lists finds at least one package', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium', 'search logic is browser independent');
+    await setup(page);
+    for (const [tab, r] of [['Domestic', 'in'], ['International', 'intl']]) {
+      await page.goto('/');
+      await page.getByRole('tab', { name: tab }).click();
+      const opts = (await page.locator('#qs-to option').evaluateAll(o => o.map(x => x.value))).filter(v => v && v !== '__other');
+      for (const d of opts) {
+        await page.goto('/packages.html?' + new URLSearchParams({ q: d, r }));
+        await expect(page.locator('#pkgs-list .pkg').first(), d).toBeVisible();
+      }
+    }
+  });
+
+  test('month and travellers from the homepage are shown with the results', async ({ page }) => {
+    await setup(page);
+    await page.goto('/packages.html?q=Kerala&r=in&m=2027-02&pax=2%20adults');
+    await expect(page.locator('#snote')).toContainText('February 2027, 2 adults');
+    await page.goto('/packages.html?q=Kerala');
+    await expect(page.locator('#snote .trip-note')).toHaveCount(0);
+  });
+
   test('tabs work with the keyboard', async ({ page }) => {
     await setup(page);
     await page.goto('/');
@@ -325,6 +376,39 @@ test.describe('enquiries', () => {
     expect(await waText(page, '#ok-wa')).toMatch(new RegExp('\\nRef: ' + sent[0].lead_id + '\\n\\(ref: hhc_search_international_hyd\\)$'));
   });
 
+  test('a phone number typed with its country code is not sent with the code twice', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/kerala-4n5d-tour-package.html');
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await page.fill('#dq-name', 'QA TEST, please ignore');
+    await page.fill('#dq-phone', '919876543210');
+    await page.getByRole('button', { name: 'Send enquiry' }).click();
+    await expect(page.locator('#dq-ok')).toBeVisible();
+    expect(sent[0].phone).toBe('+91 98765 43210');
+    for (const [typed, want] of [['919876543210', '+91 98765 43210'], ['+91 98765 43210', '+91 98765 43210'], ['09876543210', '+91 98765 43210']]) {
+      await page.goto('/contact.html');
+      await page.fill('#f-name', 'QA TEST, please ignore');
+      await page.fill('#f-phone', typed);
+      await page.locator('#enq [type=submit]').click();
+      await expect(page.locator('#ok')).toBeVisible();
+      expect(sent.at(-1).phone, typed).toBe(want);
+    }
+  });
+
+  test('the popup does not move focus away from a field the visitor has already chosen', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/goa-4n5d-tour-package.html');
+    await page.getByRole('button', { name: 'Enquire about this trip' }).click();
+    await expect(page.locator('#dq-name')).toBeFocused();
+    await page.locator('#dq-phone').click();
+    await page.keyboard.type('9876543210');
+    await page.waitForTimeout(200);
+    await expect(page.locator('#dq-phone')).toBeFocused();
+    await expect(page.locator('#dq-phone')).toHaveValue('9876543210');
+    await expect(page.locator('#dq-name')).toHaveValue('');
+    expect(sent.length).toBe(0);
+  });
+
   test('a failed send keeps the details and offers WhatsApp', async ({ page }) => {
     await setup(page, { fail: true });
     await page.goto('/packages.html?q=Somewhere');
@@ -336,6 +420,50 @@ test.describe('enquiries', () => {
     await expect(page.locator('#dq-fail')).toBeVisible();
     await expect(page.locator('#dq-wa')).toHaveAttribute('href', /wa\.me\/917075040406\?text=.*Ladakh/);
     expect(JSON.stringify(await events(page))).not.toContain('generate_lead');
+  });
+});
+
+test.describe('travel assistant', () => {
+  // The assistant API is mocked with a slow reply; nothing reaches the real assistant.
+  const slowAgent = async page => {
+    const asked = [];
+    await page.route(/\/api\/agent/, async route => {
+      const body = route.request().postDataJSON();asked.push(body.messages.at(-1).content);
+      await new Promise(r => setTimeout(r, 1500));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, reply: 'Reply to ' + body.messages.at(-1).content }) });
+    });
+    return asked;
+  };
+
+  test('a message typed while a reply is pending is kept, not erased', async ({ page }) => {
+    await setup(page);
+    const asked = await slowAgent(page);
+    await page.goto('/travel-assistant.html');
+    await page.fill('#chat-input', 'First question');
+    await page.keyboard.press('Enter');
+    await page.fill('#chat-input', 'Second question');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#chat-input')).toHaveValue('Second question');
+    await expect(page.locator('#chat-log')).toContainText('Reply to First question');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#chat-log')).toContainText('Reply to Second question');
+    expect(asked).toEqual(['First question', 'Second question']);
+  });
+
+  test('starting a new chat while a reply is pending drops that reply', async ({ page }) => {
+    await setup(page);
+    await slowAgent(page);
+    await page.goto('/travel-assistant.html');
+    await page.fill('#chat-input', 'Old question');
+    await page.keyboard.press('Enter');
+    await page.locator('#chat-reset').click();
+    await page.waitForTimeout(2200);
+    await expect(page.locator('#chat-log')).not.toContainText('Old question');
+    await expect(page.locator('#chat-log')).not.toContainText('Reply to');
+    expect(await page.evaluate(() => sessionStorage.getItem('hh-assistant-chat'))).toBe('[]');
+    await page.fill('#chat-input', 'New question');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#chat-log')).toContainText('Reply to New question');
   });
 });
 
