@@ -132,11 +132,21 @@
 
   // Homepage: "Popular this season" follows the Domestic / International tab (d or i), each in a chosen order
   const feat=$('#pkgs'),featAll=$('#pkgs-all');
-  const showFeat=t=>{if(!feat)return;const r=t==='i'?'intl':'in',want=(feat.dataset['featured'+t.toUpperCase()]||'').split('|').filter(Boolean);
-    const pool=P.filter(x=>x.r===r);
-    const list=want.length?pool.filter(x=>want.includes(x.grp||x.n)).sort((a,b)=>want.indexOf(a.grp||a.n)-want.indexOf(b.grp||b.n)):pool;
+  const showFeat=t=>{if(!feat)return;const r=t==='i'?'intl':'in',list=featList(t);
     fill(feat,list,+feat.dataset.limit||6);feat.dataset.t=t;
-    if(featAll){featAll.href='packages.html?r='+r;featAll.textContent=t==='i'?'All international packages':'All India packages'}};
+    if(featAll){featAll.href='packages.html?r='+r;featAll.textContent=t==='i'?'View all international packages':'View all India packages'}
+    showStarts(t,list)};
+  // "What your quote covers": where each featured trip begins (the card shown for it), and the switch's state
+  const featList=t=>{const r=t==='i'?'intl':'in',want=(feat.dataset['featured'+t.toUpperCase()]||'').split('|').filter(Boolean),pool=P.filter(x=>x.r===r);
+    return want.length?pool.filter(x=>want.includes(x.grp||x.n)).sort((a,b)=>want.indexOf(a.grp||a.n)-want.indexOf(b.grp||b.n)):pool};
+  const showStarts=(t,list=featList(t))=>{$$('[data-feat-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.featT===t));
+    const st=$('#hm-starts');
+    if(st)st.innerHTML=groups(list).slice(0,+feat.dataset.limit||6).map(g=>{const x=g[first(g)];
+      return `<tr><th scope="row">${esc(x.grp||x.n)}</th><td>${esc(startCity(x)||'See the itinerary')}</td><td>Not included</td></tr>`}).join('')};
+  if(feat&&$('#hm-starts'))showStarts(feat.dataset.t||'d');
+  // The Domestic / International switch beside "Popular this season" drives the same tabs as the trip finder
+  document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-feat-t]');if(!b)return;
+    const tab=$('#tab-'+b.dataset.featT);if(tab)tab.click();else showFeat(b.dataset.featT)});
   if(feat&&!$('#qs'))showFeat('d');
 
   // ---- Packages page: filters kept in the URL so Back and shared links keep them ----
@@ -253,8 +263,11 @@
   if(tTrack&&tUi){
     const orig=[...tTrack.querySelectorAll('.type')],N=orig.length;
     const reduce=matchMedia('(prefers-reduced-motion: reduce)'),MOVE=550,HOLD=3000;
-    const copy=a=>{const c=a.cloneNode(true);c.setAttribute('aria-hidden','true');c.tabIndex=-1;c.classList.add('tc-copy');return c};
-    tTrack.prepend(...orig.map(copy));tTrack.append(...orig.map(copy));
+    // Copies are inserted as HTML, not cloneNode: a cloned <img> starts downloading before it is in the page,
+    // which would skip loading="lazy" and fetch every photo up front.
+    const html=orig.map(a=>a.outerHTML).join('');
+    tTrack.insertAdjacentHTML('afterbegin',html);tTrack.insertAdjacentHTML('beforeend',html);
+    [...tTrack.children].forEach(c=>{if(!orig.includes(c)){c.setAttribute('aria-hidden','true');c.tabIndex=-1;c.classList.add('tc-copy')}});
     const all=[...tTrack.children];
     const view=document.createElement('div');view.className='tc-view';view.setAttribute('role','region');view.setAttribute('aria-roledescription','carousel');view.setAttribute('aria-labelledby','types-h');
     tTrack.before(view);view.append(tTrack);tTrack.classList.add('tc-on');tUi.hidden=false;
@@ -474,8 +487,8 @@
     let tab=startTab;
     const render=()=>{
       box.innerHTML=`<label for="qs-to">Going to<select id="qs-to" aria-describedby="qs-err"><option value="">Select destination</option>${opt(DEST[tab])}<option value="__other">Somewhere else…</option></select></label>
-<label for="qs-month">Travel month<input id="qs-month" type="month" value="${monthAhead(2)}" min="${monthAhead(0)}"></label>
-<label for="qs-pax">Travellers<select id="qs-pax">${opt(PAX)}</select></label>`;
+<label for="qs-month"><span>Travel month <span class="opt">for your quote</span></span><input id="qs-month" type="month" value="${monthAhead(2)}" min="${monthAhead(0)}"></label>
+<label for="qs-pax"><span>Travellers <span class="opt">for your quote</span></span><select id="qs-pax">${opt(PAX)}</select></label>`;
       qs.style.setProperty('--n',3);$('#qs-panel').setAttribute('aria-labelledby','tab-'+tab);err.hidden=true;
       $('#qs-to').addEventListener('change',e=>{err.hidden=true;e.target.removeAttribute('aria-invalid');if(e.target.value!=='__other')return;
         const inp=document.createElement('input');inp.type='text';inp.id='qs-to';inp.placeholder='Type a destination';inp.setAttribute('aria-describedby','qs-err');e.target.replaceWith(inp);inp.focus()});

@@ -90,16 +90,21 @@ test.describe('finding a trip', () => {
   test('homepage states the offer and where trips start', async ({ page }, info) => {
     await setup(page);
     await page.goto('/');
-    await expect(page.locator('h1')).toHaveText('Tour Packages from Hyderabad');
-    await expect(page.locator('.hero .lead')).toHaveText('India and international trips planned by our team in Hyderabad.');
-    await expect(page.locator('.hero .btn')).toHaveCount(1);
+    await expect(page.locator('h1')).toHaveText('Your next holiday starts here');
+    await expect(page.locator('.hm-kicker')).toHaveText('Tour packages from Hyderabad');
+    await expect(page.locator('.hero .lead')).toContainText('planned by our team in Kukatpally');
+    // the trip finder comes first: Find packages is the main action, Help me choose the secondary one
+    await expect(page.locator('#qs-go')).toHaveText('Find packages');
+    await expect(page.getByRole('link', { name: 'Help me choose' })).toHaveAttribute('href', '#choose');
+    await expect(page.locator('#qs-month')).toBeVisible();
+    await expect(page.locator('label[for=qs-month]')).toContainText('for your quote');
+    await expect(page.locator('label[for=qs-pax]')).toContainText('for your quote');
     if (isMobile(info)) {
-      // Phones: the destination picker replaces the hero button and is on the first screen, above the bottom bar.
-      await expect(page.getByRole('link', { name: 'Explore Packages' })).toBeHidden();
+      // Phones: the destination picker is on the first screen, above the bottom bar.
       const to = await page.locator('#qs-to').boundingBox(), bar = await page.locator('.mbar').boundingBox();
       expect(to.y + to.height).toBeLessThanOrEqual(bar.y);
       await expect(page.locator('header .bn-short')).toHaveText('HydHolidays');
-    } else await expect(page.getByRole('link', { name: 'Explore Packages' })).toBeVisible();
+    }
     await expect(page.locator('header .brand')).toHaveAccessibleName(/Hyderabad Holidays Co\./);
     await expect(page.locator('.starts-note')).toContainText('Travel from Hyderabad to the start');
     await expect(page.locator('header .brand img.seal')).toHaveAttribute('src', /seal\.png/);
@@ -620,32 +625,16 @@ test.describe('travel assistant', () => {
 });
 
 test.describe('hero carousel, floating buttons and progress bar', () => {
-  test('carousel has working controls and a pause button, and the text stays put', async ({ page }) => {
+  test('hero is one prioritised photo with no slideshow; the trip-type carousel is the only motion', async ({ page }) => {
     await setup(page);
     await page.goto('/');
-    const slides = page.locator('#slides .slide');
-    await expect(slides).toHaveCount(3);
-    await expect(slides.nth(0)).toHaveClass(/on/);
-    const h1 = await page.locator('h1').boundingBox();
-    await page.getByRole('button', { name: 'Next photo' }).click();
-    await expect(slides.nth(1)).toHaveClass(/on/);
-    await expect(page.locator('#hero-dots button').nth(1)).toHaveAttribute('aria-current', 'true');
-    await page.getByRole('button', { name: /Show photo 3/ }).click();
-    await expect(slides.nth(2)).toHaveClass(/on/);
-    await page.getByRole('button', { name: 'Previous photo' }).click();
-    await expect(slides.nth(1)).toHaveClass(/on/);
-    expect(await page.locator('h1').boundingBox()).toEqual(h1);
-    const pause = page.locator('#hero-pause');
-    await pause.click();
-    await expect(pause).toHaveAttribute('aria-pressed', 'true');
-    await expect(pause).toHaveText('Play');
-  });
-
-  test('carousel does not auto-play when reduced motion is preferred', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await setup(page);
-    await page.goto('/');
-    await expect(page.locator('#hero-pause')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.hero .slide')).toHaveCount(1);
+    const img = page.locator('.hero img');
+    await expect(img).toHaveAttribute('fetchpriority', 'high');
+    await expect(img).not.toHaveAttribute('loading', 'lazy');
+    await expect(page.locator('#hero-pause, #hero-next, #hero-dots')).toHaveCount(0);
+    await expect(page.locator('.hero .credit')).toContainText('Dal Lake, Kashmir');
+    expect(await page.evaluate(() => document.querySelectorAll('[aria-roledescription=carousel]').length)).toBe(1);
   });
 
   test('back to top sits below WhatsApp (above the bar on phones), appears after scrolling and returns to the top', async ({ page }, info) => {
@@ -831,6 +820,98 @@ test.describe('trip types carousel', () => {
     expect(l.cards[0].rt - l.left).toBeGreaterThan(20);
     expect(l.right - l.cards[2].l).toBeGreaterThan(20);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+});
+
+test.describe('homepage sections', () => {
+  test('the section order runs from discovery to company details', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await expect(page.locator('main section:not([hidden]) h2:not(.sr-only)')).toHaveText(['Popular this season', 'Trips for every kind of traveller', 'Not sure where to go? Compare four favourites',
+      'What your quote covers', 'How planning with HydHolidays works', 'Read before you decide', 'Common questions', 'Meet your Hyderabad travel team']);
+  });
+
+  test('the destination list comes from the catalogue, including Dubai, Vietnam and Turkey', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await page.getByRole('tab', { name: 'International' }).click();
+    const opts = await page.locator('#qs-to option').allTextContents();
+    for (const d of ['Dubai & Abu Dhabi', 'Vietnam', 'Turkey', 'Thailand', 'Europe']) expect(opts).toContain(d);
+  });
+
+  test('tabs work by keyboard, and the Popular switch, finder, cards, link and start table stay in step', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    await expect(page.locator('#hm-starts tr')).toHaveCount(6);
+    await expect(page.locator('#hm-starts')).toContainText('Srinagar');
+    await page.getByRole('tab', { name: 'Domestic' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'International' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-feat-t=i]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#pkgs-all')).toHaveText('View all international packages');
+    await expect(page.locator('#pkgs-all')).toHaveAttribute('href', 'packages.html?r=intl');
+    await expect(page.locator('#hm-starts')).toContainText('Bangkok');
+    // and back again from the switch beside "Popular this season"
+    await page.locator('[data-feat-t=d]').click();
+    await expect(page.getByRole('tab', { name: 'Domestic' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#pkgs .pkg h3').first()).toHaveText('Kashmir');
+    await expect(page.locator('#pkgs-all')).toHaveText('View all India packages');
+  });
+
+  test('changing a card’s duration updates price, basis and itinerary link together', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    const card = page.locator('#pkgs .pkg', { has: page.locator('h3', { hasText: 'Kashmir' }) });
+    await card.getByRole('button', { name: '4N/5D' }).click();
+    const fresh = page.locator('#pkgs .pkg', { has: page.locator('h3', { hasText: 'Kashmir' }) });
+    await expect(fresh.locator('.f-basis')).toContainText('group of 16 or more');
+    await expect(fresh.getByRole('link', { name: /View itinerary/ })).toHaveAttribute('href', 'kashmir-4n5d-tour-package.html');
+    await fresh.getByRole('button', { name: '6N/7D' }).click();
+    const again = page.locator('#pkgs .pkg', { has: page.locator('h3', { hasText: 'Kashmir' }) });
+    await expect(again.locator('.f-basis')).toHaveText('per person, twin sharing');
+    await expect(again.locator('.f-amt b')).toHaveText('₹16,900');
+  });
+
+  test('comparison, guide, FAQ and office links all lead somewhere real', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    const hrefs = await page.locator('.hm-cmp a, .hm-guides a, .ab-qa a, .hm-faq a, .hm-plan a[href$=".html"], .hm-quote a').evaluateAll(as => as.map(a => a.getAttribute('href')));
+    expect(hrefs.length).toBeGreaterThan(10);
+    for (const h of new Set(hrefs.filter(h => !h.startsWith('#') && !/^contact\.html#/.test(h))))
+      expect((await page.request.get('/' + h)).status(), h).toBe(200);
+    await page.getByText('Can you plan a custom itinerary?').click();
+    await expect(page.getByText('run a trip privately for your family or group')).toBeVisible();
+    const office = page.locator('.ab-office');
+    await expect(office.getByRole('link', { name: 'Get directions' })).toHaveAttribute('href', /google\.com\/maps\/search\/\?api=1&query=Gayathri/);
+    await expect(office.getByRole('link', { name: 'Call us' })).toHaveAttribute('href', 'tel:+917075040406');
+    await expect(office.getByRole('link', { name: 'WhatsApp us' })).toHaveAttribute('href', /^https:\/\/wa\.me\/917075040406/);
+    await expect(office).toContainText('Monday to Saturday, 10:00 am – 7:30 pm IST');
+    await office.getByRole('link', { name: 'Get a quote' }).click();
+    await expect(page.locator('#dq-title')).toBeVisible();
+  });
+
+  test('Help me choose jumps to the comparison; photos below the first screen load lazily', async ({ page }) => {
+    await setup(page);
+    await page.goto('/');
+    // checked before scrolling: the trip-type carousel switches its photos to eager once it nears the screen
+    for (const img of await page.locator('.hm-cmp img, .hm-guides img, .types img').all()) await expect(img).toHaveAttribute('loading', 'lazy');
+    for (const img of await page.locator('main img').all()) { await expect(img).toHaveAttribute('width', /\d+/); await expect(img).toHaveAttribute('height', /\d+/); }
+    await page.getByRole('link', { name: 'Help me choose' }).click();
+    await expect(page).toHaveURL(/#choose$/);
+    await expect(page.locator('#choose h2')).toBeInViewport();
+  });
+
+  test('the bottom contact bar leaves the last footer links reachable', async ({ page }, info) => {
+    await setup(page);
+    await page.goto('/');
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const bar = page.locator('.mbar .call');
+    const last = page.locator('footer .legal');
+    await expect(last).toBeInViewport();
+    if (isMobile(info) && await bar.isVisible()) {
+      const b = await page.locator('.mbar').boundingBox(), l = await last.boundingBox();
+      expect(l.y + l.height).toBeLessThanOrEqual(b.y + 1);
+    }
   });
 });
 

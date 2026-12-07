@@ -643,7 +643,7 @@ html{scrollbar-color:var(--accent) var(--sand)}
 /* grid and flex children may shrink below their content, so wide tables scroll inside their own box */
 .legal-wrap>*,.pk-body>*,.two>*,.listing>*,.office>*,.contact .wrap>*,.pkgs>*,footer .wrap>*{min-width:0}
 
-/* ---- About page (about.html): every rule is scoped to main.ab ---- */
+/* ---- About page (about.html); .ab-office, .ab-dl and .ab-qa are also used on the homepage ---- */
 .ab .ab-head{margin-bottom:var(--s6);max-width:60ch}
 .ab .ab-head h2{font-size:clamp(1.75rem,1.4rem + 1.4vw,2.5rem);margin-top:var(--s2)}
 .ab .ab-head p:not(.eyebrow){margin-top:var(--s3);color:var(--muted)}
@@ -798,3 +798,103 @@ html{scrollbar-color:var(--accent) var(--sand)}
   .ab-ctas{margin-top:var(--s4);gap:var(--s2)}
   .ab-ticks{margin-top:var(--s4)}
 }
+
+/* ---- Homepage (index.html): hm-* sections; the office band reuses .ab-office from the About page ---- */
+.hm-hero h1{font-size:clamp(2.4rem,1.5rem + 3.8vw,4.25rem);line-height:1.04;max-width:13ch}
+.hm-kicker{font:700 var(--fs-xs)/1.4 var(--body);letter-spacing:.1em;text-transform:uppercase;color:#f4e3bd;margin:0 0 var(--s3);text-shadow:0 1px 8px rgba(0,0,0,.4)}
+.hm-hero .lead{max-width:50ch}
+#qs{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) auto auto}
+#qs label>span:first-child{display:block}
+#qs .opt{font-size:var(--fs-xs)}
+@media (max-width:1060px){#qs{grid-template-columns:repeat(3,minmax(0,1fr))}#qs .btn{grid-column:auto}#qs #qs-go{grid-column:1/3}}
+@media (max-width:700px){#qs{grid-template-columns:1fr 1fr}#qs label:first-child{grid-column:1/-1}#qs #qs-go{grid-column:1}#qs .btn{padding-inline:12px}}
+@media (max-width:420px){#qs{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.hm-hero{padding-block:72px 64px}}
+.hm-head{margin-bottom:var(--s6);max-width:62ch}
+.hm-head h2,.hm-faq h2{font-size:clamp(1.75rem,1.4rem + 1.4vw,2.5rem);margin-top:var(--s2)}
+.hm-head p:not(.eyebrow),.hm-faq p{margin-top:var(--s3);color:var(--muted)}
+.hm-head-row{display:flex;justify-content:space-between;align-items:end;gap:var(--s4);flex-wrap:wrap;max-width:none}
+.hm-more{font-weight:600;color:var(--accent);text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
+.hm-more::after{content:"\2192";margin-left:6px}
+.hm-faq a,.hm-also a{color:var(--accent);font-weight:600;text-underline-offset:3px}
+
+/* popular this season */
+.hm-pop-head p{margin-top:var(--s2);color:var(--muted);max-width:56ch}
+.hm-pop-tools{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3)}
+.hm-seg{display:inline-flex;padding:4px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface)}
+.hm-seg button{border:0;background:none;color:var(--ink);border-radius:999px;min-height:40px;padding:6px 16px;font:600 14px var(--body);cursor:pointer}
+.hm-seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+
+/* help me choose: four cards whose rows line up, read like a comparison */
+.hm-cmp{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s4)}
+.hm-cmp>li{display:grid;grid-template-rows:subgrid;grid-row:span 9;row-gap:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
+.hm-cmp img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:var(--sand)}
+.hm-cmp h3{font-size:var(--fs-h3);padding:var(--s4) var(--s5) var(--s2)}
+.hm-cmp dl{display:contents}
+.hm-cmp dl>div{margin:0 var(--s5);padding:var(--s2) 0;border-top:1px solid var(--line)}
+.hm-cmp dt{font-size:var(--fs-xs);letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.hm-cmp dd{margin:2px 0 0;font-size:var(--fs-small);line-height:1.5}
+.hm-cmp>li>a{margin:var(--s2) var(--s5) var(--s4);align-self:end;font-weight:600;color:var(--accent);text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
+.hm-cmp>li>a::after{content:"\2192";margin-left:6px}
+@supports not (grid-template-rows:subgrid){.hm-cmp>li{display:flex;flex-direction:column}.hm-cmp>li>a{margin-top:auto}}
+
+/* what your quote covers */
+.hm-quote-in{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(32px,5vw,72px);align-items:start}
+.hm-quote h2{font-size:clamp(1.75rem,1.4rem + 1.4vw,2.5rem);margin:var(--s2) 0 var(--s5)}
+.hm-terms{margin:0 0 var(--s5);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s4)}
+.hm-terms>div{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:var(--s4) var(--s5)}
+.hm-terms dt{font:400 var(--fs-h3)/1.25 var(--display)}
+.hm-terms dd{margin:var(--s2) 0 0;color:var(--muted);font-size:var(--fs-small)}
+.hm-starts{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s5);box-shadow:var(--shadow)}
+.hm-starts h3{font-size:var(--fs-h3)}
+.hm-starts>p{margin-top:var(--s2);color:var(--muted);font-size:var(--fs-small)}
+.hm-starts .tbl{margin-bottom:0}
+.hm-starts table{min-width:0;width:100%;font-size:var(--fs-small)}
+.hm-starts th[scope=row]{font-weight:600;text-align:left}
+
+/* how planning works */
+.hm-steps{list-style:none;margin:0;padding:0;counter-reset:hm;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s5)}
+.hm-steps li{counter-increment:hm;position:relative;padding:var(--s5);padding-top:76px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg)}
+.hm-steps li::before{content:counter(hm);position:absolute;top:var(--s5);left:var(--s5);width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font:400 20px/1 var(--display)}
+.hm-steps h3{font-size:var(--fs-h3)}
+.hm-steps p{margin-top:var(--s2);color:var(--muted)}
+.hm-steps .hm-also{font-size:var(--fs-small);padding-top:var(--s2);border-top:1px dashed var(--line)}
+
+/* guides and questions */
+.hm-guides{list-style:none;margin:0 0 var(--s8);padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s5)}
+.hm-guides a{display:flex;flex-direction:column;height:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;color:var(--ink);text-decoration:none;transition:box-shadow .2s,border-color .2s}
+.hm-guides a:hover{box-shadow:var(--shadow);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.hm-guides img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:var(--sand)}
+.hm-tag{margin:var(--s4) var(--s5) 0;font-size:var(--fs-xs);letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--accent)}
+.hm-guides h3{font-size:var(--fs-h3);margin:var(--s2) var(--s5) 0}
+.hm-guides a:hover h3{text-decoration:underline;text-underline-offset:3px}
+.hm-guides p{margin:var(--s2) var(--s5) var(--s5);color:var(--muted);font-size:var(--fs-small)}
+.hm-faq{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,5vw,72px);align-items:start}
+
+@media (max-width:1100px){.hm-cmp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){
+  .hm-quote-in,.hm-faq{grid-template-columns:minmax(0,1fr)}
+  .hm-steps{grid-template-columns:minmax(0,1fr)}
+  .hm-steps li{padding:var(--s5) var(--s5) var(--s5) 76px}
+  .hm-guides{grid-template-columns:minmax(0,1fr);gap:var(--s3)}
+  .hm-guides a{display:grid;grid-template-columns:112px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:var(--s4)}
+  .hm-guides img{grid-row:1/4;height:100%;aspect-ratio:auto;min-height:112px}
+  .hm-tag{margin:var(--s3) var(--s4) 0 0}.hm-guides h3{margin:4px var(--s4) 0 0}.hm-guides p{margin:4px var(--s4) var(--s3) 0}
+}
+@media (max-width:700px){
+  .hm-terms{grid-template-columns:minmax(0,1fr)}
+  /* the comparison becomes a swipeable row, rows still aligned across cards */
+  .hm-cmp{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:82%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}
+  .hm-cmp::-webkit-scrollbar{display:none}
+  .hm-cmp>li{scroll-snap-align:start}
+  .hm-pop-tools{width:100%;justify-content:space-between}
+  .ab-office-ctas .btn{flex:1 1 100%}
+}
+@media (max-width:420px){.hm-guides p{display:none}}
+@media (min-width:701px) and (max-width:1060px){.hm-hero{min-height:min(54svh,500px);padding-block:var(--s7) calc(var(--s7) + 40px)}}
+@media (max-width:420px){.hm-hero{padding-block:60px 52px}.hm-hero h1{font-size:2.1rem}.hm-hero .lead{font-size:15px;line-height:1.5}.hm-kicker{margin-bottom:var(--s2)}}
+#qs .opt::before{content:"· "}
+@media (max-width:700px){#qs .opt{display:block}#qs .opt::before{content:none}}
+.hm-starts th,.hm-starts td{padding:10px 12px}
+/* on the narrowest phones the sentence above the table already says travel from Hyderabad isn't included */
+@media (max-width:420px){.hm-starts{padding:var(--s4)}.hm-starts th:nth-child(3),.hm-starts td:nth-child(3){display:none}}
