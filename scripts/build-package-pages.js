@@ -15,6 +15,15 @@ const hubs = require('./hubs');
 // Same optional fields as app.js: s = page name, img = photo in images/ (false = no photo, gradient only).
 const slug = x => (x.s || x.n.toLowerCase()) + '-tour-package.html';
 const imgPath = x => x.img === false ? null : `images/${x.img || x.n.toLowerCase()}.jpg`;
+// The lead photo is the page's largest element: WebP made by scripts/make-images.js, a centred square on phones (the
+// hero is about square there, so a wide photo would download mostly unseen), the JPEG for browsers without WebP.
+const leadPhoto = x => { const jpg = imgPath(x), base = jpg.replace(/\.jpg$/, ''), has = f => fs.existsSync(path.join(root, f));
+  const img = `<img class="pk-photo" src="${jpg}" alt="" width="800" height="450" fetchpriority="high" style="background-image:${x.g}">`;
+  return has(base + '.webp') && has(base + '-sq.webp')
+    ? `<picture><source media="(max-width:480px)" type="image/webp" srcset="${base}-sq.webp"><source type="image/webp" srcset="${base}.webp">${img}</picture>` : img; };
+// Photos further down: app.js sets src from data-src as the visitor scrolls near them (the browser's own lazy loading
+// starts far too early on these pages); <noscript> keeps the photo for visitors without JavaScript.
+const later = attrs => `<img data-${attrs} loading="lazy"><noscript><img ${attrs} loading="lazy"></noscript>`;
 const photo = x => imgPath(x) ? `url(${imgPath(x)}),` : '';
 // We don't offer visas, flights or travel insurance, so the pages never mention them (checked below).
 const OFF = /\b(e-?visas?|visas?|flights?|insurance|airfares?|airlines?|schengen)\b/i;
@@ -411,7 +420,7 @@ const guidesFor = (x, place) => { const words = [place, ...(x.t || [])].map(w =>
 const nice = d => new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 const nights = d => d.match(/(\d+)N/)[1];
 
-const card = x => `<article class="pkg"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${imgPath(x) ? `<img src="${imgPath(x)}" alt="" width="800" height="450" loading="lazy" decoding="async">` : ''}<span class="badge">${x.d} · ${x.r === 'in' ? 'India' : 'International'}</span></a><div class="body"><h3><a href="${slug(x)}">${esc(x.n)}</a></h3><p class="where">Starts in ${esc(startCity(x))}</p><ul class="hl">${x.t.slice(0, 4).map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a></div></div></div></article>`;
+const card = x => `<article class="pkg"><a class="art" href="${slug(x)}" tabindex="-1" aria-hidden="true" style="background-image:${x.g}">${imgPath(x) ? later(`src="${imgPath(x)}" alt="" width="800" height="450" decoding="async"`) : ''}<span class="badge">${x.d} · ${x.r === 'in' ? 'India' : 'International'}</span></a><div class="body"><h3><a href="${slug(x)}">${esc(x.n)}</a></h3><p class="where">Starts in ${esc(startCity(x))}</p><ul class="hl">${x.t.slice(0, 4).map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="foot"><div class="price"><small>From</small><b>${money(x)}</b><small>${esc(basis(x))}</small></div><div class="acts"><a class="btn" href="${slug(x)}">View itinerary</a></div></div></div></article>`;
 // Summary of refund.html for package pages; the policy page stays the full text.
 const CANCEL = [['45 days or more', 'Advance retained, up to 10% of the package price'], ['30–44 days', '25%'], ['15–29 days', '50%'], ['7–14 days', '75%'], ['Less than 7 days or no-show', '100%']];
 // First screen of a package page: whole "Included" items, as many as fit in about 130 characters (a long first item is cut at a word).
@@ -467,7 +476,7 @@ for (const x of P) {
 
   const wa = 'https://wa.me/917075040406?text=' + encodeURIComponent(`Hello Hyderabad Holidays Co., I'm interested in the ${x.n} ${x.d} package (from ${money(x)} ${basis(x)}).`);
   const main = `<main id="top">
-<div class="pk-hero" data-view-item="${esc(x.n)}|${file.replace('.html', '')}|${x.d}|${x.p}|${x.cur === '€' ? 'EUR' : 'INR'}">${imgPath(x) ? `<img class="pk-photo" src="${imgPath(x)}" alt="" width="800" height="450" fetchpriority="high" style="background-image:${x.g}">` : `<div class="pk-photo" style="background-image:${x.g}"></div>`}<div class="wrap">
+<div class="pk-hero" data-view-item="${esc(x.n)}|${file.replace('.html', '')}|${x.d}|${x.p}|${x.cur === '€' ? 'EUR' : 'INR'}">${imgPath(x) ? leadPhoto(x) : `<div class="pk-photo" style="background-image:${x.g}"></div>`}<div class="wrap">
   <div class="crumb"><a href="./">Home</a> / <a href="packages.html">Packages</a> / ${hub ? `<a href="${hub.file}">${esc(hub.name)}</a> / ` : ''}${esc(x.n)}</div>
   <p class="eyebrow pk-where">${esc(x.grp || x.n)} · ${x.d.replace('N/', ' nights / ').replace('D', ' days')}</p>
   <h1>${esc(h1)}</h1>
@@ -490,7 +499,7 @@ for (const x of P) {
     <nav class="pk-nav" aria-label="On this page"><a href="#itinerary">Itinerary</a><a href="#price">Price</a><a href="#included">What's included</a><a href="#dates">Dates and season</a><a href="#cancellation">Cancellation</a><a href="#faq">FAQs</a></nav>
     <h2 id="itinerary" style="margin-top:0">Day-by-day itinerary</h2>
     ${e.indicative ? '<p style="color:var(--muted);margin:-4px 0 16px">An outline of the route. The exact day-by-day plan and hotel names are confirmed in your written quote.</p>' : ''}
-    <ol class="pk-days${e.days ? ' pk-days-img' : ''}">${x.i.map((d, i) => `<li>${e.days && e.days[i] && e.days[i] !== e.days[i - 1] && fs.existsSync(path.join(root, 'images', e.days[i] + '.jpg')) ? `<img src="images/${e.days[i]}.jpg" alt="${esc(d)}" width="800" height="450" loading="lazy" decoding="async">` : ''}<b>Day ${i + 1}</b><span>${esc(d)}</span></li>`).join('')}</ol>
+    <ol class="pk-days${e.days ? ' pk-days-img' : ''}">${x.i.map((d, i) => `<li>${e.days && e.days[i] && e.days[i] !== e.days[i - 1] && fs.existsSync(path.join(root, 'images', e.days[i] + '.jpg')) ? later(`src="images/${e.days[i]}.jpg" alt="${esc(d)}" width="800" height="450" decoding="async"`) : ''}<b>Day ${i + 1}</b><span>${esc(d)}</span></li>`).join('')}</ol>
     <h2 id="price">Price and what it's based on</h2>
     <p><b>${money(x)} ${esc(basis(x))}</b>, ${typeof e.named === 'string' ? esc(e.named) : e.named ? 'the starting land price for the hotels named below or similar' : 'the starting price for the lowest hotel category and season'}. ${x.cur === '€' ? 'Euro prices are for the land tour only; the rupee amount is set at the exchange rate on your quote. ' : ''}Prices change with travel dates and hotel availability, and the final price is the one on your written quote.</p>
     ${e.slabs ? `<table class="slabs"><thead><tr><th>Travellers</th><th>Price per person</th></tr></thead><tbody>${e.slabs.map(([n, pr]) => `<tr><td>${n}${n === e.slabs[e.slabs.length - 1][0] ? '+' : ''} people</td><td class="num">₹${pr}</td></tr>`).join('')}</tbody></table>` : ''}
@@ -568,7 +577,7 @@ console.log(`Built ${P.length} package pages.`);
     return want.length ? pool.filter(x => want.includes(x.grp || x.n)).sort((a, b) => want.indexOf(a.grp || a.n) - want.indexOf(b.grp || b.n)) : pool; };
   pick('intl', tag[4]);
   const feat = pick('in', tag[3]);
-  put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-t="d" data-featured-d="[^"]*" data-featured-i="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, C.groups(feat).slice(0, +tag[2] || 6).map(g => C.featCard(g, C.first(g))).join(''));
+  put('index.html', /(<div class="pkgs" id="pkgs" data-limit="\d+" data-t="d" data-featured-d="[^"]*" data-featured-i="[^"]*">)[\s\S]*?(<\/div>\s*<\/div><\/section>\s*<section class="band-sand">)/, C.groups(feat).slice(0, +tag[2] || 6).map(g => C.featCard(g, C.first(g), { later: true })).join(''));
   console.log(`Pre-rendered ${all.length} package cards in packages.html and ${Math.min(+tag[2] || 6, C.groups(feat).length)} in index.html.`);
 
   // Hub and theme pages list live packages only; theme pages use app.js's traveller types (TYPES).

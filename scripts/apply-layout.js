@@ -10,9 +10,9 @@ const ICONS = '<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="ico
 const FONTS = '<link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/gloock-latin.woff2" as="font" type="font/woff2" crossorigin>';
 
 const NAV = [
-  ['packages.html', 'Tour packages'],
-  ['hotels.html', 'Hotels &amp; transfers'],
-  ['travel-assistant.html', 'Trip planner'],
+  ['packages.html', 'Packages'],
+  ['hotels.html', 'Hotels &amp; Transfers'],
+  ['travel-assistant.html', 'Trip Planner'],
   ['blog.html', 'Blog'],
   ['about.html', 'About'],
   ['contact.html', 'Contact'],
@@ -25,15 +25,15 @@ const topIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" str
 const header = current => `<div class="progress" aria-hidden="true"><span></span></div>
 <a class="skip" href="#top">Skip to content</a>
 <header><div class="wrap">
-  <a class="brand" href="./"><img class="seal" src="images/brand/seal.png" alt="" width="48" height="48"><span class="brand-name"><span class="bn-full">Hyderabad Holidays Co.</span><span class="bn-short" aria-hidden="true">HydHolidays</span> <small>Travel &amp; Holiday Services</small></span><span class="sr-only">, home</span></a>
+  <a class="brand" href="./"><img class="seal" src="images/brand/seal-96.webp" alt="" width="48" height="48"><span class="brand-name"><span class="bn-1">Hyderabad</span> <span class="bn-2">Holidays Co.</span></span><span class="sr-only">, home</span></a>
+  <button class="menu-btn" type="button" id="menu" aria-expanded="false" aria-controls="nav"><span class="mb-ico" aria-hidden="true"></span><span class="mb-txt">Menu</span></button>
   <nav id="nav" aria-label="Main"><ul>${NAV.map(([h, t]) => `<li><a href="${h}"${h === current ? ' aria-current="page"' : ''}>${t}</a></li>`).join('')}<li class="nav-cta"><a href="contact.html#enquire" data-plan>Plan my trip</a></li></ul></nav>
-  <a class="hdr-call" href="tel:+917075040406" aria-label="Call +91 70750 40406">${phoneIcon}</a>
-  <button class="menu-btn" type="button" id="menu" aria-expanded="false" aria-controls="nav">Menu</button>
   <a class="btn cta" href="contact.html#enquire" data-plan>Plan my trip</a>
 </div></header>`;
+// Menu comes before the links so that Tab moves from it straight into the open panel; CSS shows it last in the bar.
 
 const FOOTER = `<footer><div class="wrap">
-  <div class="ft-brand"><a class="brand" href="./"><img class="seal" src="images/brand/seal.png" alt="" width="64" height="64" loading="lazy"><span class="brand-name">Hyderabad Holidays Co. <small>Travel &amp; Holiday Services</small></span><span class="sr-only">, home</span></a><p class="about-line">Domestic and international tour packages, planned at our office in KPHB, Kukatpally.</p></div>
+  <div class="ft-brand"><a class="brand" href="./"><img class="seal" src="images/brand/seal-128.webp" alt="" width="64" height="64" loading="lazy"><span class="brand-name">Hyderabad Holidays Co. <small>Travel &amp; Holiday Services</small></span><span class="sr-only">, home</span></a><p class="about-line">Domestic and international tour packages, planned at our office in KPHB, Kukatpally.</p></div>
   <div><p class="ft-title">Packages</p><ul><li><a href="packages.html?r=in">Domestic packages</a></li><li><a href="packages.html?r=intl">International packages</a></li><li><a href="honeymoon-packages-from-hyderabad.html">Honeymoon trips</a></li><li><a href="family-holiday-packages-from-hyderabad.html">Family holidays</a></li><li><a href="pilgrimage-tours-from-hyderabad.html">Pilgrimage tours</a></li><li><a href="budget-tour-packages-from-hyderabad.html">Trips under ₹15,000</a></li><li><a href="pricing.html">How pricing works</a></li></ul></div>
   <div><p class="ft-title">Destinations</p><ul><li><a href="kashmir-tour-packages-from-hyderabad.html">Kashmir</a></li><li><a href="kerala-tour-packages-from-hyderabad.html">Kerala</a></li><li><a href="goa-tour-packages-from-hyderabad.html">Goa</a></li><li><a href="andaman-tour-packages-from-hyderabad.html">Andaman</a></li><li><a href="himachal-shimla-manali-packages-from-hyderabad.html">Shimla &amp; Manali</a></li><li><a href="south-india-hill-station-packages-from-hyderabad.html">Ooty, Coorg &amp; Mysore</a></li><li><a href="europe-tour-packages-from-hyderabad.html">Europe</a></li></ul></div>
   <div><p class="ft-title">Plan</p><ul><li><a href="travel-assistant.html">Trip planner</a></li><li><a href="hotels.html">Hotels &amp; transfers</a></li><li><a href="blog.html">Travel news</a></li><li><a href="faq.html">FAQs</a></li></ul></div>
@@ -47,7 +47,8 @@ const FOOTER = `<footer><div class="wrap">
 
 const currentFor = f => {
   if (f.startsWith('blog/')) return 'blog.html';
-  if (/-tour-package\.html$/.test(f) || f === 'pricing.html') return 'packages.html';
+  // package pages, destination and theme hubs (…-from-hyderabad.html) and pricing belong to Packages
+  if (/-tour-package\.html$|-from-hyderabad\.html$/.test(f) || f === 'pricing.html') return 'packages.html';
   return NAV.some(([h]) => h === f) ? f : '';
 };
 
