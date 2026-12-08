@@ -1124,6 +1124,8 @@ html{scrollbar-color:var(--accent) var(--sand)}
 .jr-kick{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin:0;font:700 12px/1.4 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .jr-cat{color:var(--accent)}.jr-cat--adv{color:#80560f}.jr-cat--off{color:#735518}
 .jr-place::before{content:"·";margin:0 9px;color:#a39c8d}
+/* a very long place or title word (e.g. Thiruvananthapuram) may break rather than widen a narrow card */
+.jr-txt>*{min-width:0}.jr-kick>*{min-width:0;overflow-wrap:anywhere}.jr-card .jr-title{overflow-wrap:anywhere}
 .jr-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 clamp(18px,2.6vw,32px)}
 .jr-crumb [aria-current]{display:inline-block;max-width:min(36ch,100%);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;vertical-align:bottom}
 .jr-lede{margin:0;color:var(--muted);font-size:clamp(1.05rem,1rem + .3vw,1.2rem);line-height:1.55;max-width:60ch}

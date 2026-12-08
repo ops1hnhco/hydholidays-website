@@ -496,6 +496,10 @@
     a=attrRec(f,{landing_path:location.pathname,ts:new Date().toISOString()});
     if(a)try{sessionStorage.setItem('hhc_attr',JSON.stringify(a))}catch(_){}
     return a})();
+  // Live chat and visitor alerts (live-chat.js), loaded on every page that has app.js.
+  const me=document.currentScript;
+  if(me){const s=document.createElement("script");s.src=new URL("live-chat.js",me.src).href;s.async=true;document.body.appendChild(s)}
+
   // Only a plain campaign name goes into WhatsApp text, so a crafted link cannot add misleading words to it.
   const waRef=attr&&/^[A-Za-z0-9_.-]{1,100}$/.test(attr.utm_campaign||'')?' (ref: '+attr.utm_campaign+')':'';
   const WA='https://wa.me/917075040406?text=';
