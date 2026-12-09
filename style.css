@@ -247,7 +247,7 @@ form .ok{grid-column:1/-1;color:var(--accent);font-weight:600}
 
 /* homepage "Popular this season" cards (app.js featCard): photo-led, five rows that line up across each row of cards */
 .pkg.pkg-f{display:flex;flex-direction:column;border-radius:18px;background:var(--surface)}
-@supports (grid-template-rows:subgrid){.pkg.pkg-f{display:grid;grid-template-rows:subgrid;grid-row:span 5;row-gap:0}}
+@supports (grid-template-rows:subgrid){.pkg.pkg-f{display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);grid-row:span 5;row-gap:0}}
 .pkg-f .art{aspect-ratio:16/10}
 .pkg-f .art img{object-position:50% 45%}
 .pkg.pkg-f:hover{box-shadow:var(--shadow)}

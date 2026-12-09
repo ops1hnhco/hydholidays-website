@@ -331,7 +331,8 @@
       rows.forEach(r=>{if(r.length<2)return;const tops=r.map(li=>act(li).offsetTop),m=Math.max(...tops);
         r.forEach((li,k)=>{if(tops[k]<m){const el=act(li);el.style.marginTop=(parseFloat(getComputedStyle(el).marginTop)+m-tops[k])+'px'}})})};
     let raf=0;const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;lineUp()})};
-    addEventListener('resize',later);document.addEventListener('hh:region',later);document.fonts?.ready.then(later);lineUp()}
+    // the column count changes with the cards themselves (no frame with the wrong number of columns); alignment follows
+    addEventListener('resize',later);document.addEventListener('hh:region',()=>{cmp.dataset.n=[...cmp.children].filter(li=>!li.hidden).length;later()});document.fonts?.ready.then(later);lineUp()}
 
   // ---- Homepage trip types: three-up carousel that steps left to right ----
   // The five original links stay in DOM order; copies at both ends are decorative

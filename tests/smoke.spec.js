@@ -920,6 +920,8 @@ test.describe('trip types carousel', () => {
       expect(leftCard.t).toBe(want);
       await expect(centre(page)).toHaveText(want);
       await page.waitForTimeout(650);
+      // slow runners may still be finishing the slide: wait for it to come to rest in the middle
+      await expect.poll(async () => { const a = await layout(page); const m = a.cards.find(x => x.c); return Math.abs(m.mid - a.mid); }, { timeout: 3000 }).toBeLessThan(2);
       const after = await layout(page);
       const c = after.cards.find(x => x.c);
       expect(c.t).toBe(want);
