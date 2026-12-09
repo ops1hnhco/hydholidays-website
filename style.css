@@ -106,7 +106,10 @@ header a:focus-visible,header button:focus-visible{outline:3px solid var(--accen
 .menu-btn[aria-expanded="true"] .mb-ico::after{display:block;transform:rotate(-45deg)}
 @media (max-width:1180px){
   header .wrap{display:flex;gap:var(--s3);min-height:64px}
-  header .brand{margin-right:auto}
+  header .brand{margin-right:auto;flex:0 1 auto;min-width:0}
+  /* the name may wrap to another line rather than push the page wider (e.g. while a fallback font is showing) */
+  header .brand-name{min-width:0;overflow-wrap:anywhere}
+  header .cta,.menu-btn{flex:none}
   header .cta{order:2}.menu-btn{order:3}
   .menu-btn{display:inline-flex}
   header .cta{min-height:44px;padding:9px 18px}
