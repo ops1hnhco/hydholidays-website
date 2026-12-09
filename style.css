@@ -669,6 +669,8 @@ footer .brand{color:var(--band-fg)}
 footer .brand .seal{width:64px;height:64px}
 footer .brand-name{color:var(--band-fg);font-size:21px}
 footer .brand-name small{color:#cfc9bd}
+/* small phones: the name may take two lines rather than push the page wider than the screen */
+@media (max-width:420px){footer .brand{flex:0 1 auto;min-width:0}footer .brand-name{white-space:normal;min-width:0}}
 footer .about-line{color:#d8d3c8;max-width:34ch;margin-top:var(--s4)}
 /* brand on its own row above the five link columns (Packages, Destinations, Plan, Company, Visit) */
 footer .ft-brand{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s6)}
