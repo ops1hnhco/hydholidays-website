@@ -439,6 +439,15 @@ module.exports = { PAGES, hubFor, build };
 // The hub page for a package, if it has one (package pages link to it in their breadcrumb).
 function hubFor(x) { return PAGES.find(p => p.kind === 'hub' && p.pick(x)); }
 
+// Each data cell gets its column's name (data-label), so on narrow screens style.css can show every row as a card of
+// label and value pairs instead of a wide table that scrolls sideways.
+function labelCells(rows) {
+  const heads = [...(rows.match(/<thead>[\s\S]*?<\/thead>/) || [''])[0].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(m => m[1].replace(/<[^>]+>/g, '').replace(/"/g, '&quot;'));
+  return rows.replace(/<tr>([\s\S]*?)<\/tr>/g, (tr, cells) => { if (/<th scope="col"/.test(cells)) return tr; let k = 0;
+    return '<tr>' + cells.replace(/<(th|td)(\s[^>]*)?>/g, (m, tag, attrs = '') => { const label = heads[k++];
+      return tag === 'td' && label ? `<td${attrs} data-label="${label}">` : m; }) + '</tr>'; });
+}
+
 function build(c) {
   const { P, EXTRA, TYPES, head, foot, esc, ld, money, basis, slug, imgPath, startCity, endCity, hotelCategory, SITE, OFF, write } = c;
   const byName = n => { const x = P.find(o => o.n === n); if (!x) throw new Error(`hubs.js: no package called "${n}"`); return x; };
@@ -564,7 +573,7 @@ function build(c) {
   <article class="prose" style="max-width:none">
     ${intro.slice(1).map(p => `<p>${p}</p>`).join('')}
     <h2 id="compare">${pg.kind === 'hub' ? `Compare ${esc(pg.name)} packages` : pg.rows === 'packages' ? 'Every trip under ₹15,000' : 'Compare the trips'}</h2>
-    <div class="tbl" tabindex="0" role="region" aria-label="${pg.kind === 'hub' ? `${esc(pg.name)} packages compared` : 'Trips compared'}"><table class="cmp">${rows}</table></div>
+    <div class="tbl" tabindex="0" role="region" aria-label="${pg.kind === 'hub' ? `${esc(pg.name)} packages compared` : 'Trips compared'}"><table class="cmp">${labelCells(rows)}</table></div>
     <p class="note">${xs.every(twin) ? `Prices are per person on twin sharing${xs.some(x => x.cur === '€') ? ' (euro prices are for the land tour)' : ''}, for the lowest hotel category and season.` : `Starting prices are on the basis shown for each trip: per person on twin sharing unless the table says otherwise${xs.some(x => x.cur === '€') ? '; euro prices are for the land tour' : ''}.`} Travel from Hyderabad to the start is not included. Your written quote is final.</p>
     ${body}
     <h2 id="faq">Frequently asked questions</h2>

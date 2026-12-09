@@ -66,9 +66,12 @@
   }
 
   let busy = false;
+  // Bumped by "New chat": a reply that arrives for an earlier chat is dropped instead of reappearing in the new one.
+  let chatId = 0;
   async function ask(text) {
     text = text.trim();
     if (!text || busy) return;
+    const id = chatId;
     busy = true;
     send.disabled = true;
     $('#chat-suggest').hidden = true;
@@ -83,6 +86,7 @@
         body: JSON.stringify({ messages: history, page: location.pathname }),
       });
       const data = await r.json().catch(() => ({}));
+      if (id !== chatId) return;
       typing.remove();
       if (!r.ok || !data.ok) throw new Error(data.error || 'The assistant is unavailable right now.');
       history.push(data.enquirySent ? { role: 'assistant', content: data.reply, enquirySent: true } : { role: 'assistant', content: data.reply });
@@ -91,6 +95,7 @@
       ev('assistant_message', { n: history.filter(m => m.role === 'user').length });
       if (data.enquirySent && window.gtag) gtag('event', 'generate_lead', { form_name: 'travel_assistant', page_path: location.pathname });
     } catch (e) {
+      if (id !== chatId) return;
       typing.remove();
       history.pop(); // let the visitor send it again
       mine.remove();
@@ -98,14 +103,18 @@
       add('assistant', `${e.message && !/fetch/i.test(e.message) ? e.message : 'Could not reach the assistant. Check your connection and try again.'} You can also message us on [WhatsApp](https://wa.me/${WA_NUMBER}).`, 'error');
       input.value = text;
     } finally {
-      busy = false;
-      send.disabled = false;
-      input.focus();
+      if (id === chatId) {
+        busy = false;
+        send.disabled = false;
+        input.focus();
+      }
     }
   }
 
   form.addEventListener('submit', e => {
     e.preventDefault();
+    // While a reply is on its way, keep what the visitor typed so they can send it next (Enter must not erase it).
+    if (busy) return;
     const text = input.value;
     input.value = '';
     input.style.height = '';
@@ -117,7 +126,10 @@
   input.addEventListener('input', () => { input.style.height = ''; input.style.height = Math.min(input.scrollHeight, 160) + 'px'; });
   $('#chat-suggest').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') ask(e.target.textContent); });
   $('#chat-wa').addEventListener('click', () => ev('assistant_handoff', { n: history.filter(m => m.role === 'user').length }));
-  $('#chat-reset').addEventListener('click', () => { history = []; save(); restore(); input.focus(); });
+  $('#chat-reset').addEventListener('click', () => {
+    chatId++; busy = false; send.disabled = false;
+    history = []; save(); restore(); input.focus();
+  });
 
   restore();
 })();

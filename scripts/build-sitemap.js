@@ -22,7 +22,11 @@ const old = {};
 if (!Object.keys(db).length && fs.existsSync(sitemapFile))
   for (const m of fs.readFileSync(sitemapFile, 'utf8').matchAll(/<loc>([^<]+)<\/loc><lastmod>([^<]+)<\/lastmod>/g)) old[m[1] === SITE ? 'index.html' : m[1].slice(SITE.length)] = m[2];
 // Line endings differ between Windows checkouts and the build servers; they are not a content change.
-const hash = f => crypto.createHash('sha1').update(fs.readFileSync(path.join(root, f), 'utf8').replace(/\r/g, '')).digest('hex').slice(0, 16);
+// A blog post counts only its article: the "Continue exploring" and older/newer links under it change whenever
+// a new story is published (scripts/build-blog.js), which is not a change to the post itself.
+const content = f => { const t = fs.readFileSync(path.join(root, f), 'utf8').replace(/\r/g, '');
+  const a = f.startsWith('blog/') && /<article class="jr-article"[\s\S]*?<\/article>/.exec(t); return a ? a[0] : t; };
+const hash = f => crypto.createHash('sha1').update(content(f)).digest('hex').slice(0, 16);
 
 const next = {};
 const urls = [...pages, ...posts].map(f => {

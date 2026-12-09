@@ -1,8 +1,9 @@
 // Daily travel news blog for www.hydholidays.com.
 // Each day Claude researches one recent news item that matters to travellers from Hyderabad
 // (advisories, destination news, festivals and events), checks it against official
-// sources or established news outlets, and writes a short article. The article is saved as
-// blog/<date>-<slug>.html, listed on blog.html and added to sitemap.xml; the workflow then commits
+// sources or established news outlets, and writes a short article. The article is stored in blog/posts.json
+// and every blog page (blog/<date>-<slug>.html and blog.html) is rendered by scripts/build-blog.js, which also
+// updates sitemap.xml; the workflow then commits
 // it to main, which publishes the site. It also writes a short WhatsApp Channel update to post by hand
 // (WhatsApp has no API for Channel posts).
 // Run by .github/workflows/daily-blog.yml. With OFFER set (an offer approved on WhatsApp, see
@@ -10,8 +11,7 @@
 //
 //   node blog.js --dry-run              research and write, save nothing
 //   BRIEF="Kerala monsoon season" node blog.js   steer today's article
-//   node blog.js --index                rebuild blog.html and the sitemap from blog/posts.json only
-import { execFileSync } from 'node:child_process';
+//   node blog.js --index                re-render every blog page and the sitemap from blog/posts.json only
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { NOT_OFFERED_NOTE, OFFER_GUIDE, offerBrief, readOffer } from './offer.js';
+import blogPages from '../scripts/build-blog.js';
 
 const env = (k, d) => (process.env[k] || d);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,9 +34,7 @@ const DRY_RUN = process.argv.includes('--dry-run');
 const CATEGORIES = ['Destinations', 'Travel advisory', 'Offers'];
 
 const loadPosts = () => (fs.existsSync(POSTS_FILE) ? JSON.parse(fs.readFileSync(POSTS_FILE, 'utf8')) : []);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const istDate = d => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10);
-const nice = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
 
 // Pages an article can point readers to for help (packages, hotels).
 const sitePages = fs.readdirSync(ROOT).filter(f => /^([a-z-]+-tour-package|packages|hotels)\.html$/.test(f)).sort();
@@ -82,6 +81,14 @@ Article:
 - related: the one page on our website most useful to a reader of this article.
 - channel_message: an update for our WhatsApp Channel, at most 450 characters, starting with one emoji and a short hook line, then the key point in 1-2 sentences. Do not include a link; it is added after your text.
 
+Page details (shown with the article; use only what the brief confirms, never guess):
+- place: where the story happens, as readers know it ("Gulmarg, Kashmir", "Kutch, Gujarat"); "All India" for a national story.
+- region: the region of India the place is in ("Abroad" outside India).
+- image: a photo from the list only if it shows the very place the article is about (the same town, lake or site). A photo of somewhere else in the same state is wrong; choose "none".
+- package: one of our destination packages only if that trip goes to the article's place; otherwise "none". For an offer, "none".
+- dates: the event or rule dates exactly as the brief states them ("1–10 December 2026", "From 1 January 2027"); empty if there are none.
+- glance: 2-4 short facts from the brief for the top of the article, each a label of 1-3 words ("What changes", "From", "Where", "Who it affects") and a value under 60 characters; empty if the story has no such facts.
+
 ${OFFER_GUIDE} For an offer, the category is Offers, sources is empty, the sections cover the trip, what is included, the dates and who it suits, and what_to_do explains how to book with us.${NOT_OFFERED_NOTE}`;
 
 const Article = pages => z.object({
@@ -97,6 +104,12 @@ const Article = pages => z.object({
   sources: z.array(z.object({ title: z.string(), url: z.string() })),
   related: z.enum(pages),
   channel_message: z.string(),
+  place: z.string(),
+  region: z.enum(blogPages.REGIONS),
+  image: z.enum(['none', ...Object.keys(blogPages.PHOTOS)]),
+  package: z.enum(['none', ...blogPages.PACKAGE_GROUPS]),
+  dates: z.string(),
+  glance: z.array(z.object({ label: z.string(), value: z.string() })),
 });
 
 const textOf = msg => msg.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
@@ -157,83 +170,22 @@ async function write(client, brief) {
     fallbacks: 'default',
     output_config: { effort: 'medium', format: betaZodOutputFormat(Article(sitePages)) },
     system: WRITE_SYSTEM,
-    messages: [{ role: 'user', content: `Brief:\n\n${brief}\n\nPages on our website you can choose for "related":\n${sitePages.map(f => `- ${f}: ${pageTitle(f)}`).join('\n')}` }],
+    messages: [{ role: 'user', content: `Brief:\n\n${brief}\n\nPages on our website you can choose for "related":\n${sitePages.map(f => `- ${f}: ${pageTitle(f)}`).join('\n')}`
+      + `\n\nPhotos you can choose for "image" (what each shows):\n${Object.entries(blogPages.PHOTOS).map(([k, v]) => `- ${k}: ${v.caption}`).join('\n')}`
+      + `\n\nOur destination packages for "package":\n${blogPages.PACKAGE_GROUPS.map(g => `- ${g}`).join('\n')}` }],
   });
   checkStop(res, 'writing');
   if (!res.parsed_output) throw new Error(`Claude returned no article (stop reason: ${res.stop_reason})`);
   return res.parsed_output;
 }
 
-// ---- Pages ----
-
-// Header and footer come from packages.html. Posts live in blog/, so they get <base href="/">.
-const tpl = fs.readFileSync(path.join(ROOT, 'packages.html'), 'utf8');
-const TOP = tpl.slice(0, tpl.indexOf('<main id="top">'));
-const FOOT = tpl.slice(tpl.indexOf('</main>'));
-
-function shell({ title, description, url, image, ld = [], inBlogDir }) {
-  let h = TOP
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)
-    .replace(/(<meta name="description" content=")[^"]*/, `$1${esc(description)}`)
-    .replace(/(<link rel="canonical" href=")[^"]*/, `$1${url}`)
-    .replace(/(<meta property="og:title" content=")[^"]*/, `$1${esc(title)}`)
-    .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(description)}`)
-    .replace(/(<meta property="og:url" content=")[^"]*/, `$1${url}`)
-    .replace(/(<meta property="og:image" content=")[^"]*/, `$1${image || SITE + 'images/brand/og-default.jpg'}`)
-    .replace(/<meta property="og:type" content="website">/, inBlogDir ? '<meta property="og:type" content="article">' : '$&')
-    .replace(' aria-current="page"', '')
-    .replace('<a href="blog.html">', '<a href="blog.html" aria-current="page">');
-  if (inBlogDir) h = h.replace('<head>', '<head><base href="/">');
-  return h.replace('</head>', ld.map(o => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n') + '\n</head>');
-}
-
-const followLink = CHANNEL || `https://wa.me/917075040406?text=${encodeURIComponent('Hello Hyderabad Holidays Co., please add me to your travel updates.')}`;
-const followCard = `<div class="cta-card"><div><h3>Travel updates on WhatsApp</h3><p>Travel news, holiday ideas and our latest offers, a few times a week.</p></div><div class="ctas"><a class="btn wa-go" href="${followLink}" target="_blank" rel="noopener">${CHANNEL ? 'Follow our WhatsApp Channel' : 'Get updates on WhatsApp'}</a></div></div>`;
-
-function renderPost(a, date) {
-  const file = `blog/${date}-${a.slug}.html`, url = SITE + file;
-  const body = a.sections.map(s => `<h2>${esc(s.heading)}</h2>${s.paragraphs.map(p => `<p>${esc(p)}</p>`).join('')}${s.bullets.length ? `<ul>${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}`).join('\n    ');
-  const ld = [
-    { '@context': 'https://schema.org', '@type': a.category === 'Offers' ? 'Article' : 'NewsArticle', headline: a.title, description: a.description, datePublished: date, dateModified: date, url,
-      image: [SITE + 'images/brand/og-default.jpg'],
-      author: { '@type': 'Organization', name: 'Hyderabad Holidays Co.', url: SITE }, publisher: { '@type': 'Organization', name: 'Hyderabad Holidays Co.', logo: { '@type': 'ImageObject', url: SITE + 'logo.png' } } },
-    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Blog', SITE + 'blog.html'], [a.title, url]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) },
-  ];
-  const html = shell({ title: a.title.length + 14 <= 70 ? `${a.title} | Hydholidays` : a.title, description: a.description, url, ld, inBlogDir: true }) + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / <a href="blog.html">Blog</a> / ${esc(a.category)}</div><h1>${esc(a.title)}</h1><p>${esc(a.summary)}</p><p class="meta" style="margin-top:14px">${nice(date)} · ${esc(a.category)}</p></div></div>
-<section><div class="wrap"><article class="prose">
-    ${body}
-    <h2>What to do</h2><ul class="check">${a.what_to_do.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
-    ${a.sources.length ? `<h2>Sources</h2><ul>${a.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener nofollow">${esc(s.title)}</a></li>`).join('')}</ul>` : ''}
-    <p style="font-size:14px;color:var(--muted)">Rules, prices and schedules change often; check the latest with the official source or with us before you travel. This article is general information, not legal advice.</p>
-    <div class="cta-card"><div><h3>Need help with this?</h3><p>Our team in KPHB can check your plan, documents and bookings. We reply within one working day.</p></div><div class="ctas"><a class="btn" href="${a.related}">${esc(pageTitle(a.related))}</a><a class="btn wa-go" href="https://wa.me/917075040406?text=${encodeURIComponent(`Hello Hyderabad Holidays Co., I read "${a.title}" on your blog and need help.`)}" target="_blank" rel="noopener">WhatsApp us</a></div></div>
-    ${followCard}
-</article></div></section>
-` + FOOT;
-  return { file, html };
-}
-
-function renderIndex(all) {
-  const posts = all;
-  const list = posts.length
-    ? `<div class="blog-list">${posts.map(p => `<a class="blog-item" href="${p.file}"><span class="meta">${nice(p.date)} · ${esc(p.category)}</span><h2>${esc(p.title)}</h2><p>${esc(p.description)}</p></a>`).join('')}</div>`
-    : '<p class="notice">Our first update is on its way. Check back tomorrow.</p>';
-  const html = shell({ title: 'Travel News & Holiday Ideas | Hyderabad Holidays Co.', description: 'Travel advisories, festival dates and destination news for holidaymakers from Hyderabad, checked against official sources, with practical tips for each trip.', url: SITE + 'blog.html' })
-    + `<main id="top"><div class="pagehead"><div class="wrap"><div class="crumb"><a href="./">Home</a> / Blog</div><h1>Travel news and holiday ideas for travellers from Hyderabad</h1><p>Travel advisories, destination news and holiday ideas, checked against official sources and explained for travellers from Hyderabad.</p></div></div>
-<section><div class="wrap">${list}<div style="max-width:900px">${followCard}</div></div></section>
-` + FOOT;
-  fs.writeFileSync(path.join(ROOT, 'blog.html'), html);
-}
-
-function rebuildIndex(posts) {
-  renderIndex(posts);
-  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-sitemap.js')], { stdio: 'inherit' });
-}
+// ---- Pages: rendered by scripts/build-blog.js (blogPages) ----
 
 // ---- Run ----
 
 const posts = loadPosts();
 if (process.argv.includes('--index')) {
-  rebuildIndex(posts);
+  blogPages.rebuild(posts, { channel: CHANNEL });
   process.exit(0);
 }
 
@@ -249,12 +201,22 @@ if (posts.some(p => p.date === date) && !env('BRIEF') && !offer) {
 const brief = offer ? offerBrief(offer) : await research(client, now, posts);
 const a = await write(client, brief);
 a.slug = a.slug.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'travel-update';
-const { file, html } = renderPost(a, date);
+const file = `blog/${date}-${a.slug}.html`;
 const channel = `${a.channel_message.trim()}\n\nRead more: ${SITE}${file}`;
+const post = {
+  date, file, title: a.title, description: a.description, category: a.category, topic: a.topic, sources: a.sources.map(s => s.url),
+  ...(a.place.trim() ? { place: a.place.trim() } : {}), region: a.region,
+  ...(a.image !== 'none' ? { image: a.image } : {}),
+  ...(a.package !== 'none' && a.category !== 'Offers' ? { package: a.package } : {}),
+  ...(a.dates.trim() ? { dates: a.dates.trim() } : {}),
+  ...(a.glance.length ? { glance: a.glance.slice(0, 4) } : {}),
+  body: { summary: a.summary, sections: a.sections, what_to_do: a.what_to_do, sources: a.sources, related: a.related },
+};
 
 const summary = [
   `## ${a.ready ? '' : 'HELD (facts not confirmed, nothing published): '}${a.title}`,
   `${a.category} · ${SITE}${file}`,
+  `Place: ${post.place || '-'} · Region: ${post.region} · Photo: ${post.image || 'none'} · Package: ${post.package || 'none'} · Dates: ${post.dates || '-'}`,
   `### WhatsApp Channel update (copy and post)\n\n\`\`\`\n${channel}\n\`\`\``,
   `### Sources\n${a.sources.map(s => `- [${s.title}](${s.url})`).join('\n')}`,
   `<details><summary>Research brief</summary>\n\n${brief}\n\n</details>\n`,
@@ -270,8 +232,8 @@ if (!a.ready) {
 if (DRY_RUN) process.exit(0);
 
 fs.mkdirSync(BLOG, { recursive: true });
-fs.writeFileSync(path.join(ROOT, file), html);
-posts.unshift({ date, file, title: a.title, description: a.description, category: a.category, topic: a.topic, sources: a.sources.map(s => s.url) });
-fs.writeFileSync(POSTS_FILE, JSON.stringify(posts, null, 2) + '\n');
-rebuildIndex(posts);
+posts.unshift(post);
+// Renders the new article, re-renders the others (their "Continue exploring" and older/newer links) and blog.html,
+// writes posts.json and updates the sitemap.
+blogPages.rebuild(posts, { channel: CHANNEL });
 console.log(`Published ${file}`);
