@@ -544,8 +544,24 @@ console.log(`Built ${P.length} package pages.`);
   const between = (from, to) => { const a = app.indexOf(from), b = app.indexOf(to, a);
     if (a < 0 || b < 0) throw new Error(`app.js changed: can't find "${from}" … "${to}" for the pre-rendered cards`);
     return app.slice(a, b); };
+  // Packages page card data (app.js reads it from #pk-data): inclusion tags taken only from each package's own
+  // "Included" list, destinations with no photo file, photos that have a WebP copy, and tours with published dates.
+  const inclTags = e => { if (!e || !e.incl) return null; const t = [...e.incl, e.hotels || ''].join(' ').toLowerCase(), r = [];
+    const star = /(\d)-star/.exec(t); r.push(star ? `${star[1]}-star hotels` : /cabin/.test(t) ? 'Cabin on board' : 'Hotel stay');
+    // the daily plan decides: "all meals on board" for one houseboat night does not make a trip all meals
+    if (e.fullBoard || /full board/.test(t)) r.push('All meals'); else if (/breakfast and dinner/.test(t)) r.push('Breakfast & dinner'); else if (/breakfast/.test(t)) r.push('Breakfast'); else if (/meals on board|all meals/.test(t)) r.push('All meals');
+    if (/private car|private vehicle|private suv|\bcabs?\b|car with (?:an? )?(?:english-speaking )?driver/.test(t)) r.push('Private car'); else if (/coach travel between cities/.test(t)) r.push('Coach between cities'); else if (/travel between the cities/.test(t)) r.push('Travel between cities'); else if (/transfer|pickup|drop/.test(t)) r.push('Transfers');
+    if (/sightseeing|guided|tour of|entry|entrance/.test(t)) r.push('Sightseeing');
+    return r; };
+  const imgName = x => x.img === false ? null : (x.img || x.n.toLowerCase());
+  const PKD = { t: {}, np: [], w: [], fx: [] };
+  P.forEach(x => { const e = EXTRA[x.n], tags = inclTags(e), im = imgName(x);
+    if (tags) PKD.t[x.n] = tags;
+    if (!im || !fs.existsSync(path.join(root, 'images', im + '.jpg'))) PKD.np.push(x.n);
+    else if (fs.existsSync(path.join(root, 'images', im + '.webp')) && !PKD.w.includes(im)) PKD.w.push(im);
+    if (e && /\d+\s*[–-]\s*\d+\s+[A-Z][a-z]{2}/.test(e.dates || '')) PKD.fx.push(x.n); });
   const code = between('const slug=x=>', '// Traveller types') + between('const featCard=(', 'const fill=');
-  const C = Function(code + 'return {featCard,groups,first,nightsOf};')();
+  const C = Function(`const PKD=${JSON.stringify(PKD)};` + code + 'return {featCard,listCard,groups,first,nightsOf};')();
   // Same rules as app.js: expired supplier offers are hidden; the full list shows India first.
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
   const live = P.filter(x => !(x.u && x.u < today));
@@ -556,7 +572,12 @@ console.log(`Built ${P.length} package pages.`);
     fs.writeFileSync(f, s.replace(re, (m, open, close) => open + inner + close)); };
 
   const all = C.groups(live).sort((a, b) => (a[0].r === 'in' ? 0 : 1) - (b[0].r === 'in' ? 0 : 1));
-  put('packages.html', /(<div class="pkgs" id="pkgs-list" data-list>)[\s\S]*?(<\/div>\s*<div class="card empty" id="empty")/, html(all, true));
+  put('packages.html', /(<div class="pkgs" id="pkgs-list" data-list>)[\s\S]*?(<\/div>\s*<div class="card empty" id="empty")/, all.map((g, i) => C.listCard(g, C.first(g), { lead: !i })).join(''));
+  put('packages.html', /(<script type="application\/json" id="pk-data">)[\s\S]*?(<\/script>)/, JSON.stringify(PKD).replace(/</g, '\\u003c'));
+  // Structured data inside <main> (the page's <head> is the template for every package page): breadcrumb and the list of destinations
+  put('packages.html', /(<!--pk-ld-->)[\s\S]*?(<!--\/pk-ld-->)/,
+    ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Home', SITE], ['Packages', SITE + 'packages.html']].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })) })
+    + ld({ '@context': 'https://schema.org', '@type': 'ItemList', name: 'Holiday packages from Hyderabad', numberOfItems: all.length, itemListElement: all.map((g, i) => { const x = g[C.first(g)]; return { '@type': 'ListItem', position: i + 1, name: x.grp || x.n, url: SITE + slug(x) }; }) }));
   put('packages.html', /(<p class="count" id="count" role="status" aria-live="polite">)[^<]*(<\/p>)/,
     `${all.length} destination${all.length > 1 ? 's' : ''}, ${live.length} package${live.length > 1 ? 's' : ''}`);
   // Every package by name, including the other durations that the cards only reach through their duration switch.

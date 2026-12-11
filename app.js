@@ -93,7 +93,9 @@
     europe:{l:'Europe tours',test:x=>x.r==='intl'&&!/^(Thailand|Bangkok & Phuket|Turkey|Vietnam|Dubai & Abu Dhabi|Singapore|Bali Pool Villa|Bali Beach Break)$/.test(x.n)},
   };
   const isType=(x,t)=>!TYPES[t]||(TYPES[t].test?TYPES[t].test(x):TYPES[t].g.includes(x.grp||x.n));
-  const DUR={short:[1,4],mid:[5,6],long:[7,99]};
+  const DUR={short:[1,4],mid:[5,6],long:[7,9],xl:[10,99]};
+  // Packages page data written at build time (see listCard); empty on other pages
+  const PKD=(()=>{const el=document.getElementById('pk-data');try{return el?JSON.parse(el.textContent):{}}catch(_){return {}}})();
   const inDur=(x,d)=>!DUR[d]||(nightsOf(x)>=DUR[d][0]&&nightsOf(x)<=DUR[d][1]);
 
   // "What travellers say" on the homepage (#reviews): published reviews only, with the owner's permission to show them.
@@ -146,10 +148,26 @@
   const groups=list=>{const out=[],seen={};list.forEach(x=>{if(!x.grp)return out.push([x]);if(!seen[x.grp])out.push(seen[x.grp]=[]);seen[x.grp].push(x)});out.forEach(g=>g.sort((a,b)=>nightsOf(a)-nightsOf(b)));return out};
   // Cards open on the shortest duration with the standard price basis (not a group-only price).
   const first=g=>Math.max(0,g.findIndex(x=>!x.b));
+  // Packages page card (packages.html only; the homepage keeps featCard). Five rows that line up across a row of cards:
+  // photo (or a panel naming the place when the site has no photo yet), title block, inclusions and duration switch,
+  // price with its basis, actions. PKD comes from the page's #pk-data block, written by scripts/build-package-pages.js:
+  // t = inclusion tags from each package's own "Included" list, np = no photo file, w = photos with a WebP copy, fx = set departure dates.
+  const listCard=(g,k=0,o={})=>{const x=g[k],D=typeof PKD==='object'&&PKD?PKD:{},img=imgSrc(x),tags=(D.t||{})[x.n],len=x.d.replace(/^(\d+)N\/(\d+)D$/,(m,n,d)=>`${n} nights / ${d} days`);
+    const where=x.r==='in'?'India':({BKK:'Thailand',IST:'Turkey',DXB:'United Arab Emirates',HAN:'Vietnam',SIN:'Singapore',DPS:'Bali, Indonesia'})[x.c]||'Europe';
+    const nophoto=!img||(D.np||[]).includes(x.n),webp=img&&(D.w||[]).includes(x.img||x.n.toLowerCase());
+    const pic=nophoto?`<span class="pk-np"><span>${esc(where)}</span><b>${esc(x.grp||x.n)}</b></span>`
+      :`${webp?`<picture><source srcset="${img.replace(/\.jpg$/,'.webp')}" type="image/webp">`:''}<img src="${img}" alt="" width="800" height="500"${x.fp?` style="object-position:${esc(x.fp)}"`:''} ${o.lead?'fetchpriority="high"':'loading="lazy"'} decoding="async">${webp?'</picture>':''}`;
+    const lbl=(D.fx||[]).includes(x.n)?'Set departure dates':x.b?'Group price':'';
+    const wa=`https://wa.me/917075040406?text=${encodeURIComponent(`Hello Hyderabad Holidays Co., I am interested in the ${x.n} package (${x.d}). Please share the itinerary, dates and price. https://www.hydholidays.com/${slug(x)}`)}`;
+    return `<article class="pkg pk-card"${g.length>1?` data-grp="${esc(x.grp)}"`:''} data-n="${esc(x.n)}" data-r="${x.r}" data-nights="${nightsOf(x)}"><a class="pk-ph" href="${slug(x)}" tabindex="-1" aria-hidden="true">${pic}${lbl?`<span class="pk-lbl">${lbl}</span>`:''}</a>
+<div class="pk-hd"><h3><a href="${slug(x)}">${esc(x.grp||x.n)}</a></h3><p class="pk-meta"><b>${len}</b> · ${esc(x.grp?x.n:where)}</p>${x.t.length?`<p class="pk-route">${x.t.slice(0,4).map(esc).join(' · ')}</p>`:''}</div>
+<div class="pk-mid">${tags&&tags.length?`<ul class="pk-incl" aria-label="Included">${tags.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="pk-incl-none">Inclusions listed on the itinerary</p>'}${g.length>1?`<div class="dur" role="group" aria-label="Choose duration for ${esc(x.grp)}">${g.map((v,j)=>`<button type="button" data-v="${j}" aria-pressed="${j===k}">${v.d}</button>`).join('')}</div>`:''}</div>
+<div class="pk-pr"><p class="pk-amt"><span>From</span> <b>${money(x)}</b></p><p class="pk-bs">${esc(basis(x))}</p></div>
+<div class="pk-act"><a class="btn f-go" href="${slug(x)}">View package<span class="sr-only">: ${esc(x.n)}, ${x.d}</span></a><a class="pk-wa" href="${wa}" target="_blank" rel="noopener" aria-label="WhatsApp us about ${esc(x.n)}, ${x.d}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg></a><button type="button" class="f-enq" data-enq="${esc(x.n)}">Send an enquiry<span class="sr-only"> about ${esc(x.n)}, ${x.d}</span></button></div></article>`};
   const fill=(el,list,lim=99,o)=>{el.innerHTML=groups(list).slice(0,lim).map(g=>featCard(g,first(g),o)).join('')};
   document.addEventListener('click',e=>{const b=e.target.closest('.dur [data-v]');if(!b)return;const a=b.closest('.pkg');
     const all=a.closest('[data-list]');const pool=all&&all._list?all._list:P;
-    const g=groups(pool.filter(x=>x.grp===a.dataset.grp))[0];const t=document.createElement('div');t.innerHTML=featCard(g,+b.dataset.v,{enq:!!a.querySelector('.f-enq')});
+    const g=groups(pool.filter(x=>x.grp===a.dataset.grp))[0];const t=document.createElement('div');t.innerHTML=a.classList.contains('pk-card')?listCard(g,+b.dataset.v):featCard(g,+b.dataset.v,{enq:!!a.querySelector('.f-enq')});
     a.replaceWith(t.firstElementChild);document.querySelector(`.pkg[data-n="${CSS.escape(g[+b.dataset.v].n)}"] .dur [data-v="${b.dataset.v}"]`)?.focus()});
 
   // A package card opened, and from which list
@@ -177,21 +195,27 @@
   // The Domestic / International switch beside "Popular this season" drives the same tabs as the trip finder
   if(feat&&!$('#qs'))showFeat('d');
 
-  // ---- Packages page: filters kept in the URL so Back and shared links keep them ----
+  // ---- Packages page: search, category strip, budget and length filters, sort, "show more". State is kept in the URL
+  // (q, r, type, bud, dur, sort, plus m and pax from the homepage) so Back and shared links keep it.
   const lst=$('#pkgs-list');
   if(lst){
     const form=$('#filters'),cnt=$('#count'),note=$('#snote'),sortSel=$('#sort');
-    const reset=$('#reset'),chips=$('#achips'),fcount=$('#fcount'),fshow=$('#fshow');
+    const reset=$('#reset'),chips=$('#achips'),fcount=$('#fcount'),fshow=$('#fshow'),more=$('#pk-more'),cats=$('#pk-cats');
     // The sidebar's Clear all button has id="reset", which hides the form's own reset() behind it (form.reset is the button)
-    const resetForm=()=>HTMLFormElement.prototype.reset.call(form);
+    const resetForm=()=>{HTMLFormElement.prototype.reset.call(form);form.elements.r.value='';form.elements.type.value=''};
     const baseTitle=document.title;
     cnt.tabIndex=-1; // focus lands on the result count after a chip or filter is removed
-    // Chip text for an active filter: the label of its option in the sidebar
-    const label=(k,v)=>{const el=[...form.elements].find(e=>e.name===k&&e.value===v);return el?el.closest('label').textContent.trim():v};
+    // Budget per person: ₹ bands from the real starting prices; euro land tours are their own choice (no conversion)
+    const PR=x=>+String(x.p).replace(/,/g,'');
+    const BUD={u12:['Under ₹12,000',x=>!x.cur&&PR(x)<12000],b20:['₹12,000 – ₹20,000',x=>!x.cur&&PR(x)>=12000&&PR(x)<20000],b40:['₹20,000 – ₹40,000',x=>!x.cur&&PR(x)>=20000&&PR(x)<40000],o40:['Over ₹40,000',x=>!x.cur&&PR(x)>=40000],eur:['Priced in euros (land tours)',x=>x.cur==='€']};
+    const inBud=(x,b)=>!BUD[b]||BUD[b][1](x);
+    const DURL={short:'Up to 4 nights',mid:'5–6 nights',long:'7–9 nights',xl:'10 nights or more'};
+    const CATS=[['','All packages'],['in','India'],['intl','International'],['honeymoon','Couples & honeymoons'],['family','Family'],['pilgrimage','Pilgrimage & heritage'],['hills','Hills & snow'],['europe','Europe tours']];
+    const label=(k,v)=>k==='bud'?(BUD[v]||[v])[0]:k==='dur'?DURL[v]||v:v;
     const sp=new URLSearchParams(location.search);
-    // The region radios sit in the results toolbar but belong to this form (form="filters"), so look them up through form.elements.
-    const set=(name,v)=>{const el=[...form.elements].find(e=>e.name===name&&e.value===(v||''));if(el)el.checked=true};
-    set('r',sp.get('r')||({'#domestic':'in','#international':'intl'})[location.hash]||'');set('dur',sp.get('dur')||'');set('type',sp.get('type')||'');if(sp.get('sort'))sortSel.value=sp.get('sort');
+    const set=(name,v)=>{const els=[...form.elements].filter(e=>e.name===name);if(!els.length)return;if(els[0].type==='hidden'){els[0].value=v||'';return}const el=els.find(e=>e.value===(v||''));if(el)el.checked=true};
+    set('r',sp.get('r')||({'#domestic':'in','#international':'intl'})[location.hash]||'');set('type',TYPES[sp.get('type')]?sp.get('type'):'');set('dur',DURL[sp.get('dur')]?sp.get('dur'):'');set('bud',BUD[sp.get('bud')]?sp.get('bud'):'');
+    if(sp.get('sort')&&[...sortSel.options].some(o=>o.value===sp.get('sort')))sortSel.value=sp.get('sort');
     const q=(sp.get('q')||'').trim();
     const qWords=q.toLowerCase().replace(/\(.*?\)/g,' ').split(/[^a-z]+/).filter(w=>w.length>2&&!['and','the','tour','trip','package','packages'].includes(w));
     // Words match at the start of a word ("agra" is not found inside "Prayagraj"). The closest tier with any result wins:
@@ -203,38 +227,56 @@
     const TIERS=[x=>qWords.every(w=>has(head(x),w)),x=>qWords.some(w=>has(head(x),w)),x=>qWords.some(w=>has(text(x),w))];
     const tier=qWords.includes('europe')?-1:Math.max(0,TIERS.findIndex(t=>P.some(x=>(x.grp||x.n).toLowerCase()===qBase||t(x))));
     const matchQ=x=>!q||(tier<0?isType(x,'europe'):(x.grp||x.n).toLowerCase()===qBase||(!!qWords.length&&TIERS[tier](x)));
-    const render=(push)=>{
+    const live=P.filter(x=>!(x.u&&x.u<new Date(Date.now()+5.5*3600e3).toISOString().slice(0,10)));
+    // every filter but one, for the counts beside that filter's choices
+    const pass=(x,f,skip)=>matchQ(x)&&(skip==='r'||!f.r||x.r===f.r)&&(skip==='r'||isType(x,f.type))&&(skip==='dur'||inDur(x,f.dur))&&(skip==='bud'||inBud(x,f.bud));
+    const nDest=list=>groups(list).length;
+    const LIMIT=12;let shown=LIMIT;
+    // price sorts compare rupees with rupees: tours priced in euros follow the rupee ones (no exchange rate is assumed)
+    const low=g=>{const inr=g.filter(x=>!x.cur).map(PR);return inr.length?Math.min(...inr):1e9+Math.min(...g.map(PR))};
+    const high=g=>{const inr=g.filter(x=>!x.cur).map(PR);return inr.length?Math.min(...inr):-1e9+Math.min(...g.map(PR))};
+    const render=(push,keepShown)=>{
       const f=Object.fromEntries(new FormData(form));const srt=sortSel.value;
-      const list=P.filter(x=>(!f.r||x.r===f.r)&&inDur(x,f.dur)&&isType(x,f.type)&&matchQ(x));
+      const list=live.filter(x=>pass(x,f));
       let gs=groups(list);
-      const low=g=>Math.min(...g.map(x=>+x.p.replace(/,/g,'')*(x.cur==='€'?100:1)));
-      if(srt==='price')gs.sort((a,b)=>low(a)-low(b));else if(srt==='days')gs.sort((a,b)=>nightsOf(a[0])-nightsOf(b[0]));
+      if(srt==='price')gs.sort((a,b)=>low(a)-low(b));else if(srt==='price-d')gs.sort((a,b)=>high(b)-high(a));
+      else if(srt==='days')gs.sort((a,b)=>nightsOf(a[0])-nightsOf(b[0]));else if(srt==='days-d')gs.sort((a,b)=>nightsOf(b[b.length-1])-nightsOf(a[a.length-1]));
       else gs.sort((a,b)=>(a[0].r==='in'?0:1)-(b[0].r==='in'?0:1));
+      if(!keepShown)shown=LIMIT;
       // Keep the pre-rendered cards when they already show this list: rebuilding them repaints the largest photo
       // late and slows the page's Largest Contentful Paint on phones.
       const same=!push&&[...lst.children].map(a=>a.dataset.n).join('|')===gs.map(g=>g[first(g)].n).join('|');
-      lst._list=list;if(!same)lst.innerHTML=gs.map((g,i)=>featCard(g,first(g),{enq:true,lead:!i})).join('');
+      lst._list=list;if(!same)lst.innerHTML=gs.map((g,i)=>listCard(g,first(g),{lead:!i})).join('');
+      [...lst.children].forEach((c,i)=>c.hidden=i>=shown);
+      if(more){const left=gs.length-shown;more.innerHTML=left>0?`<p>Showing ${shown} of ${gs.length} destinations</p><button type="button" class="btn ghost" id="pk-more-b">Show ${Math.min(LIMIT,left)} more</button>`:''}
       cnt.textContent=gs.length?`${gs.length} destination${gs.length>1?'s':''}, ${list.length} package${list.length>1?'s':''}`:'No packages match';
-      // Clear all only while a filter is on; active Duration / Trip type filters as removable chips; counts for phones
-      const on=['dur','type'].filter(k=>f[k]);
-      if(reset)reset.hidden=!(f.r||f.dur||f.type);
-      // the search is a chip too: it links to the same list without the search (filters and sort kept)
+      // the category strip: one choice (India, International or a trip type), each with its destination count
+      const curCat=f.type||f.r||'';
+      if(cats)cats.innerHTML=CATS.map(([v,l])=>{const n=nDest(live.filter(x=>pass(x,f,'r')&&(!v||(v==='in'||v==='intl'?x.r===v:isType(x,v)))));
+        return `<li><button type="button" data-cat="${v}" aria-pressed="${curCat===v}">${l} <small>${n}</small></button></li>`}).join('');
+      // counts beside each budget and length; a choice with nothing to show is disabled (unless it is the current one)
+      [['bud',BUD],['dur',DURL]].forEach(([k])=>form.querySelectorAll(`input[name=${k}]`).forEach(i=>{if(!i.value)return;
+        const n=nDest(live.filter(x=>pass(x,f,k)&&(k==='bud'?inBud(x,i.value):inDur(x,i.value))));const s=i.closest('label').querySelector('small');if(s)s.textContent=n;i.disabled=!n&&!i.checked}));
+      const on=['bud','dur'].filter(k=>f[k]);
+      if(reset)reset.hidden=!(f.r||f.type||f.dur||f.bud);
       const x='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-      const noQ=()=>{const u=new URLSearchParams();['r','dur','type'].forEach(k=>f[k]&&u.set(k,f[k]));if(srt!=='rec')u.set('sort',srt);return 'packages.html'+(u.toString()?'?'+u:'')};
+      const keep=u=>{['r','type','bud','dur'].forEach(k=>f[k]&&u.set(k,f[k]));if(srt!=='rec')u.set('sort',srt);return u};
+      const noQ=()=>{const u=keep(new URLSearchParams());return 'packages.html'+(u.toString()?'?'+u:'')};
       if(chips)chips.innerHTML=(q?`<a class="achip achip-q" href="${noQ()}">Search: ${esc(q)}<span class="sr-only">: remove the search</span>${x}</a>`:'')
         +on.map(k=>`<button type="button" class="achip" data-k="${k}">${esc(label(k,f[k]))}<span class="sr-only">: remove this filter</span>${x}</button>`).join('')
         +(on.length>1?'<button type="button" class="achips-clear" data-clear>Clear all</button>':'');
       if(fcount){fcount.hidden=!on.length;fcount.textContent=on.length}
       if(fshow)fshow.textContent=gs.length?`Show ${gs.length} destination${gs.length>1?'s':''}`:'No packages match: close';
-      const ec=$('#empty-clear');if(ec)ec.hidden=!(q||f.r||f.dur||f.type);
+      const ec=$('#empty-clear');if(ec)ec.hidden=!(q||f.r||f.type||f.dur||f.bud);
       // Month and travellers from the homepage don't narrow the list; say that they go into the enquiry instead.
       const mo=/^\d{4}-\d{2}$/.test(sp.get('m')||'')?new Date(sp.get('m')+'-01T00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'}):'';
       const trip=[mo,(sp.get('pax')||'').slice(0,40)].filter(Boolean).join(', ');
       const some=tier>0&&qWords.length>1&&gs.length?`<p class="trip-note">No single package includes all of these, so this shows packages for each of them.</p>`:'';
-      note.innerHTML=q?`${some}${trip?`<p class="trip-note">${esc(trip)}: we'll add this to your enquiry and confirm prices for your dates.</p>`:''}`:'';
+      const eur=(srt==='price'||srt==='price-d')&&list.some(x=>x.cur==='€')&&list.some(x=>!x.cur)?'<p class="trip-note">Tours priced in euros are listed after the rupee prices.</p>':'';
+      note.innerHTML=(q?`${some}${trip?`<p class="trip-note">${esc(trip)}: we'll add this to your enquiry and confirm prices for your dates.</p>`:''}`:'')+eur;
       $('#empty').hidden=!!gs.length;
       if(!gs.length)$('#empty-enq').dataset.enq=q?`${q} holiday`:'Custom holiday';
-      const u=new URLSearchParams();if(q)u.set('q',q);['r','dur','type'].forEach(k=>f[k]&&u.set(k,f[k]));if(srt!=='rec')u.set('sort',srt);['m','pax'].forEach(k=>sp.get(k)&&u.set(k,sp.get(k)));
+      const u=new URLSearchParams();if(q)u.set('q',q);keep(u);['m','pax'].forEach(k=>sp.get(k)&&u.set(k,sp.get(k)));
       const url=location.pathname+(u.toString()?'?'+u:'');if(push)history.replaceState(null,'',url);
       // Heading and tab title say what is shown, so tabs comparing destinations can be told apart. A search phrase
       // that already ends in "tour packages" (or "packages from Hyderabad") is not repeated: "Kashmir tour packages"
@@ -243,18 +285,41 @@
       const place=q.replace(/\s+/g,' ').replace(/\b(?:(?:tour|holiday|holidays|trip|travel)\s+)?packages?\b(?:\s+from\s+hyderabad)?\s*$/i,'').replace(/\s+from\s+hyderabad\s*$/i,'').replace(/\s+(?:tours?|holidays?|trips?)\s*$/i,'').trim();
       const heading=place?`${place.charAt(0).toUpperCase()+place.slice(1)} tour packages from Hyderabad`
         :f.r==='intl'?'International holiday packages from Hyderabad':f.r==='in'?'India holiday packages from Hyderabad':'Holiday packages from Hyderabad';
-      const h=$('.pl-head h1')||$('.pagehead h1');if(h)h.textContent=heading;
+      const h=$('.pl-hero h1')||$('.pagehead h1');if(h)h.textContent=heading;
       document.title=heading==='Holiday packages from Hyderabad'?baseTitle:`${heading} | Hydholidays`;
     };
-    const filtered=()=>{const f=Object.fromEntries(new FormData(form));track('filter_apply',{region:f.r||'all',duration:f.dur||'any',trip_type:f.type||'all',sort:sortSel.value,page_path:location.pathname})};
-    // Controls inside the form and the toolbar's region radios (outside it, but in the form) both filter
+    const filtered=()=>{const f=Object.fromEntries(new FormData(form));track('filter_apply',{region:f.r||'all',duration:f.dur||'any',trip_type:f.type||'all',budget:f.bud||'any',sort:sortSel.value,page_path:location.pathname})};
+    // Controls inside the form (and any with form="filters") filter as they change
     document.addEventListener('change',e=>{if(e.target.form===form){render(true);filtered()}});sortSel.addEventListener('change',()=>{render(true);filtered()});
+    cats?.addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;const v=b.dataset.cat;
+      form.elements.r.value=v==='in'||v==='intl'?v:'';form.elements.type.value=v&&v!=='in'&&v!=='intl'?v:'';render(true);filtered();
+      cats.querySelector(`[data-cat="${v}"]`)?.focus()});
+    more?.addEventListener('click',e=>{if(!e.target.closest('#pk-more-b'))return;const from=shown;shown+=LIMIT;render(false,true);
+      (lst.children[from]?.querySelector('h3 a')||cnt).focus()});
     reset?.addEventListener('click',()=>{resetForm();sortSel.value='rec';history.replaceState(null,'',location.pathname+(q?'?q='+encodeURIComponent(q):''));render(true);(form.querySelector('input:checked')||form).focus()});
     // Empty results: clear the filters (and the search, which reloads the list without it)
     $('#empty-clear')?.addEventListener('click',()=>{if(q){location.href='packages.html';return}resetForm();sortSel.value='rec';render(true);filtered();cnt.focus()});
-    chips?.addEventListener('click',e=>{if(e.target.closest('[data-clear]')){['dur','type'].forEach(k=>set(k,''));render(true);filtered();cnt.focus();return}
+    chips?.addEventListener('click',e=>{if(e.target.closest('[data-clear]')){['dur','bud'].forEach(k=>set(k,''));render(true);filtered();cnt.focus();return}
       const b=e.target.closest('button.achip');if(!b)return;set(b.dataset.k,'');render(true);filtered();
       (chips.querySelector('button.achip')||cnt).focus()});
+    // Search bar: suggestions are real destinations and the places trips visit; searching keeps the other filters
+    const sf=$('#pk-search'),si=$('#pk-q'),sl=$('#pk-q-list');
+    if(sf&&si&&sl){si.value=q;const bs=$('#pk-bud');if(bs)bs.value=form.elements.bud?[...form.elements.bud].find(r=>r.checked)?.value||'':'';
+      const norm=s=>s.toLowerCase().replace(/[^a-z ]/g,' ');let items=[],act=-1;
+      const suggest=t=>{if(t.length<2)return [];const r=new RegExp('(^|[^a-z])'+norm(t).trim().replace(/\s+/g,' ')),out=new Map();
+        live.forEach(x=>{const d=x.grp||x.n;if(r.test(norm(d))&&!out.has(d))out.set(d,{l:d,k:x.r==='in'?'India':'International',n:live.filter(y=>(y.grp||y.n)===d).length})});
+        live.forEach(x=>x.t.forEach(p=>{if(out.size<8&&r.test(norm(p))&&!out.has(p))out.set(p,{l:p,k:'On '+(x.grp||x.n),n:live.filter(y=>y.t.includes(p)).length})}));return [...out.values()].slice(0,7)};
+      const draw=()=>{sl.innerHTML=items.map((s,i)=>`<li role="option" id="pk-q-${i}" aria-selected="${i===act}"><b>${esc(s.l)}</b><span>${esc(s.k)} · ${s.n} package${s.n>1?'s':''}</span></li>`).join('');
+        sl.hidden=!items.length;si.setAttribute('aria-expanded',!!items.length);act>=0?si.setAttribute('aria-activedescendant','pk-q-'+act):si.removeAttribute('aria-activedescendant')};
+      si.addEventListener('input',()=>{items=suggest(si.value);act=-1;draw()});
+      si.addEventListener('keydown',e=>{if(e.key==='ArrowDown'&&items.length){act=(act+1)%items.length;draw();e.preventDefault()}else if(e.key==='ArrowUp'&&items.length){act=(act-1+items.length)%items.length;draw();e.preventDefault()}
+        else if(e.key==='Enter'&&act>=0){si.value=items[act].l;items=[];draw();e.preventDefault();sf.requestSubmit()}else if(e.key==='Escape'){items=[];draw()}});
+      sl.addEventListener('mousedown',e=>{const li=e.target.closest('li');if(!li)return;e.preventDefault();si.value=items[+li.id.split('-').pop()].l;items=[];draw();sf.requestSubmit()});
+      si.addEventListener('blur',()=>setTimeout(()=>{items=[];draw()},120));
+      sf.addEventListener('submit',e=>{e.preventDefault();const f=Object.fromEntries(new FormData(form)),u=new URLSearchParams(),t=si.value.trim(),bv=bs?bs.value:'';
+        if(t)u.set('q',t);['r','type','dur'].forEach(k=>f[k]&&u.set(k,f[k]));if(bv)u.set('bud',bv);if(sortSel.value!=='rec')u.set('sort',sortSel.value);
+        track('search',{search_term:live.some(x=>(x.grp||x.n)===t)?t:'(typed destination)',search_type:'packages_page',page_path:location.pathname});
+        location.href='packages.html'+(u.toString()?'?'+u:'')})}
     // Phones and tablets (900px and below): the filters open as a full-screen panel over the page
     const tog=$('#ftoggle'),small=matchMedia('(max-width:900px)');
     const openF=o=>{form.classList.toggle('open',o);tog?.setAttribute('aria-expanded',o);document.documentElement.classList.toggle('f-lock',o);
@@ -670,26 +735,157 @@
       location.href='packages.html?'+u.toString()});
   }
 
-  // ---- Contact page form ----
+  // ---- Hotels & Transfers quote form (hotels.html) ----
+  // Hotel, transfer or both in one request. Field sets are only hidden, never removed, so answers survive switching tabs.
+  // Sent through the same /api/enquiry as every other form: the stay and transfer details go into the email's Summary
+  // and Details lines (no new server fields). Success is shown only after the server accepts.
+  const hq=$('#hq');
+  if(hq){const q=id=>document.getElementById(id),qa=s=>[...hq.querySelectorAll(s)];
+    const ccs=q('hq-cc');if(ccs&&!ccs.options.length)ccs.innerHTML=opt(CC);
+    let svc='hotel',started=false;
+    const iso=d=>{d=new Date(d);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+    const today=iso(new Date()),plus=(s,n)=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+    const nice=s=>s?new Date(s+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
+    q('hq-in').min=today;q('hq-out').min=plus(today,1);q('hq-date').min=today;q('hq-ret').min=today;
+    const n=id=>+q(id).textContent;
+    const guests=()=>{const r=n('hq-rooms'),a=n('hq-ad'),c=n('hq-ch');return `${r} room${r>1?'s':''} · ${a} adult${a>1?'s':''}${c?` · ${c} child${c>1?'ren':''}`:''}`};
+    const ages=()=>{const box=q('hq-ages'),old=[...box.querySelectorAll('select')].map(s=>s.value);
+      box.innerHTML=Array.from({length:n('hq-ch')},(_,k)=>`<div class="hq-f"><label for="hq-age${k}">Child ${k+1} age</label><select id="hq-age${k}">${opt(['Under 1',...Array.from({length:17},(_,i)=>String(i+1))])}</select></div>`).join('');
+      box.querySelectorAll('select').forEach((s,k)=>{s.value=old[k]||'5'});q('hq-g').textContent=guests()};
+    const kind=()=>(hq.querySelector('[name=hq-kind]:checked')||{}).value||'pickup';
+    const KIND={pickup:'airport pickup',drop:'airport drop',both:'airport pickup and drop',local:'local trips in a city',out:'outstation trip',day:'car with driver for sightseeing'};
+    const tsync=()=>{const k=kind();qa('[data-hq-when]').forEach(el=>el.hidden=!el.dataset.hqWhen.split(' ').includes(k));
+      q('hq-from-l').textContent=k==='drop'?'Pickup (hotel or address)':k==='pickup'||k==='both'?'Arriving at (airport)':'Pickup';
+      q('hq-to-l').textContent=k==='drop'?'Airport':k==='out'?'Destination city':k==='day'?'Places to visit':'Drop (hotel or address)';
+      q('hq-time-l').textContent=k==='pickup'||k==='both'?'Arrival time':'Pickup time'};
+    // one sentence for the summary panel, the email's Summary line and the WhatsApp text (no name or phone in it)
+    const hotelTxt=()=>{const d=q('hq-dest').value.trim()||'your chosen place';return `hotel accommodation in ${d}${q('hq-in').value?` from ${nice(q('hq-in').value)}`:''}${q('hq-out').value?` to ${nice(q('hq-out').value)}`:''} for ${guests().replace(/ · /g,', ')}`};
+    const trTxt=()=>{const t=KIND[kind()],f=q('hq-from').value.trim(),to=q('hq-to').value.trim(),p=n('hq-pax');return `${/^[aeiou]/.test(t)?'an':'a'} ${t}${f?` from ${f}`:''}${to?` to ${to}`:''}${q('hq-date').value?` on ${nice(q('hq-date').value)}`:''} for ${p} passenger${p>1?'s':''}`};
+    const sentence=()=>svc==='hotel'?hotelTxt():svc==='transfer'?trTxt():`${hotelTxt()}, and ${trTxt()}`;
+    const waText=()=>`Hello Hyderabad Holidays Co., I ${svc==='transfer'?'need':'am interested in'} ${sentence()}. Please share ${svc==='transfer'?'vehicle options and a quote':'suitable options and prices'}.${waRef}`;
+    const sum=()=>{const s=sentence();q('hq-sum').textContent=s.charAt(0).toUpperCase()+s.slice(1)+'.';q('hq-wa').href=WA+encodeURIComponent(waText())};
+    const tabs=qa('[role=tab]');
+    const set=s=>{svc=s;q('hq-hotel').hidden=s==='transfer';q('hq-transfer').hidden=s==='hotel';hq.classList.toggle('both',s==='both');
+      tabs.forEach(t=>{const on=t.dataset.svc===s;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1});
+      hq.querySelector('.hq-send').textContent=s==='hotel'?'Request hotel quote':s==='transfer'?'Request transfer quote':'Get my custom quote';sum()};
+    tabs.forEach((t,i)=>{t.addEventListener('click',()=>set(t.dataset.svc));
+      t.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d)return;e.preventDefault();const x=tabs[(i+d+tabs.length)%tabs.length];x.focus();set(x.dataset.svc)})});
+    const pop=q('hq-gpop'),gb=q('hq-g'),closePop=f=>{pop.hidden=true;gb.setAttribute('aria-expanded','false');if(f)gb.focus()};
+    hq.addEventListener('click',e=>{const b=e.target.closest('[data-hq-step]');if(b){const [id,by]=b.dataset.hqStep.split(','),o=q(id);o.textContent=Math.min(+o.dataset.max,Math.max(+o.dataset.min,+o.textContent+ +by));if(id!=='hq-pax'&&id!=='hq-bags')ages();sum()}
+      if(e.target.closest('#hq-g')){const open=pop.hidden;pop.hidden=!open;gb.setAttribute('aria-expanded',open)}
+      if(e.target.closest('.hq-gdone'))closePop(true)});
+    // listened on the page: Safari does not focus a button when it is clicked, so focus may be outside the form
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!pop.hidden){e.preventDefault();closePop(true)}});
+    document.addEventListener('click',e=>{if(!pop.hidden&&!e.target.closest('.hq-guests'))closePop(false)});
+    q('hq-in').addEventListener('change',()=>{const v=q('hq-in').value;if(v){q('hq-out').min=plus(v,1);if(!q('hq-out').value||q('hq-out').value<=v)q('hq-out').value=plus(v,2)}sum()});
+    q('hq-date').addEventListener('change',()=>{if(q('hq-date').value)q('hq-ret').min=q('hq-date').value});
+    hq.addEventListener('input',e=>{sum();if(!started&&!e.target.classList.contains('hp')){started=true;track('enquiry_start',{form_name:'hotels_page',page_path:location.pathname})}});
+    hq.addEventListener('change',e=>{if(e.target.name==='hq-kind')tsync();sum()});
+    // the pickers further down the page fill the form and bring it into view
+    const toForm=el=>{hq.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});el.focus({preventScroll:true})};
+    document.addEventListener('click',e=>{const v=e.target.closest('[data-hq-veh]'),st=e.target.closest('[data-hq-style]');
+      if(v){set(svc==='hotel'?'transfer':svc);q('hq-veh').value=v.dataset.hqVeh;toForm(q('hq-veh'))}
+      if(st){set(svc==='transfer'?'both':svc);q('hq-style').value=st.dataset.hqStyle;hq.querySelector('.hq-more').open=true;toForm(q('hq-style'))}});
+    const err=(id,msg)=>{const el=q(id),m=q(id+'-e');if(msg){el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby',id+'-e');m.textContent=msg;m.hidden=false}else{el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');m.hidden=true}return !msg};
+    const check=()=>{const bad=[],on=x=>!q(x).hidden;
+      if(on('hq-hotel')){if(!err('hq-dest',q('hq-dest').value.trim()?'':'Tell us the city, area or landmark.'))bad.push('hq-dest');
+        const a=q('hq-in').value,b=q('hq-out').value;
+        if(!err('hq-in',!a?'Choose a check-in date.':a<today?'Check-in can’t be in the past.':''))bad.push('hq-in');
+        if(!err('hq-out',!b?'Choose a check-out date.':a&&b<=a?'Check-out must be after check-in.':''))bad.push('hq-out')}
+      if(on('hq-transfer')){if(!err('hq-from',q('hq-from').value.trim()?'':'Tell us where to pick you up.'))bad.push('hq-from');
+        if(!err('hq-to',q('hq-to').value.trim()?'':'Tell us where you are going.'))bad.push('hq-to');
+        const d=q('hq-date').value;if(!err('hq-date',!d?'Choose the date.':d<today?'The date can’t be in the past.':''))bad.push('hq-date');
+        if(kind()==='both'){const r=q('hq-ret').value;if(!err('hq-ret',!r?'Choose the return date.':d&&r<d?'The return can’t be before the first transfer.':''))bad.push('hq-ret')}else err('hq-ret','')}
+      if(!err('hq-n',q('hq-n').value.trim()?'':'Enter your name.'))bad.push('hq-n');
+      if(!err('hq-ph',phoneOk(q('hq-cc').value||'+91',q('hq-ph').value)?'':'Enter a mobile number we can call, for example 98765 43210.'))bad.push('hq-ph');
+      const em=q('hq-em').value.trim();if(!err('hq-em',!em||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)?'':'Check the email address, for example name@example.com.'))bad.push('hq-em');
+      return bad};
+    hq.addEventListener('submit',e=>{e.preventDefault();const btn=hq.querySelector('.hq-send');if(btn.disabled)return;
+      const bad=check();if(bad.length){q(bad[0]).focus();track('enquiry_error',{form_name:'hotels_page',field:bad.map(x=>x.slice(3)).join(','),page_path:location.pathname});return}
+      const lead=newLeadId(),phone=fullPhone(q('hq-cc').value,q('hq-ph').value),v=id=>q(id).value.trim();
+      const hotelLines=[`Stay: ${v('hq-dest')}, ${nice(v('hq-in'))} to ${nice(v('hq-out'))}, ${guests()}`,...[...q('hq-ages').querySelectorAll('select')].map((s,k)=>`Child ${k+1} age: ${s.value}`),`Stay style: ${v('hq-style')}; meal plan: ${v('hq-meal')}; budget per room per night: ${v('hq-bud')}`];
+      const trLines=[`Transfer: ${KIND[kind()]}`,`From: ${v('hq-from')}`,`To: ${v('hq-to')}`,`Date and time: ${nice(v('hq-date'))}${v('hq-time')?' '+v('hq-time'):''}`,...(kind()==='both'?[`Return: ${nice(v('hq-ret'))}${v('hq-rtime')?' '+v('hq-rtime'):''}`]:[]),...(['pickup','both'].includes(kind())&&v('hq-arr')?[`Arrival details: ${v('hq-arr')}`]:[]),...(['day','out'].includes(kind())?[`Days: ${v('hq-days')}`]:[]),`Passengers: ${n('hq-pax')}; bags: ${n('hq-bags')}; vehicle: ${v('hq-veh')}`];
+      const details=[...(svc!=='transfer'?hotelLines:[]),...(svc!=='hotel'?trLines:[]),v('hq-msg')?`Notes: ${v('hq-msg')}`:''].filter(Boolean).join('\n');
+      const label={hotel:'Hotel quote',transfer:'Transfer quote',both:'Hotel and transfer quote'}[svc];
+      const txt=['Hello Hyderabad Holidays Co., I would like a quote.',`${label}: ${sentence()}`,`Name: ${v('hq-n')}`,`Phone: ${phone}`,details,`Ref: ${lead}`,waRef.trim()].filter(Boolean).join('\n');
+      btn.disabled=true;btn.setAttribute('aria-busy','true');const lbl=btn.textContent;btn.textContent='Sending…';
+      sendMail({subject:`Website enquiry: ${label}${svc!=='transfer'&&v('hq-dest')?' – '+v('hq-dest'):''}`,name:v('hq-n'),phone,email:v('hq-em'),service:label,summary:sentence(),destination:svc==='transfer'?v('hq-to'):v('hq-dest'),travellers:svc==='transfer'?`${n('hq-pax')} passengers`:guests(),details,page:'hotels.html',company:q('hq-company').value,form:'hotels_page',kind:svc,lead_id:lead})
+        .then(ok=>{const out=q('hq-result');
+          out.innerHTML=ok?`<div class="hq-state ok" tabindex="-1"><h3>Thank you. Your request is with us.</h3><p>We&#8217;ll send ${svc==='transfer'?'vehicle options and a quote':'hotel names, room types, meal plans and prices for your dates'} in writing. Nothing is booked until you confirm and pay.</p><p class="hq-ref">Your reference: <b>${lead}</b></p></div>`
+            :`<div class="hq-state bad" tabindex="-1"><h3>Your request didn&#8217;t reach us</h3><p>Nothing was sent, and your details are still in the form. Please try again, or <a href="${WA+encodeURIComponent(txt)}" target="_blank" rel="noopener" data-hq-fallback>send the same request on WhatsApp</a>.</p></div>`;
+          out.firstElementChild.focus()})
+        .finally(()=>{btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent=lbl})});
+    document.addEventListener('click',e=>{if(e.target.closest('[data-hq-fallback]'))track('whatsapp_fallback_click',{form_name:'hotels_page',page_path:location.pathname})});
+    ages();tsync();set('hotel')}
+
+  // ---- Contact page form (contact.html) ----
+  // Service tiles change the questions (holiday, custom, hotels & transfers, group, something else); every set is only
+  // hidden, so answers survive switching. Errors sit under their field (outside the label). Sent through /api/enquiry;
+  // #ok shows only after the server accepts, #fail keeps the form and offers the same enquiry on WhatsApp.
   const f=$('#enq');
   if(f){const ccSel=$('#f-cc');if(ccSel&&!ccSel.options.length)ccSel.innerHTML=opt(CC);
+    const SV={holiday:['Holiday package','Send my enquiry','Anything else we should know?','Hello Hyderabad Holidays Co., I would like help planning my next holiday. Please share suitable destinations and packages.'],
+      custom:['Custom holiday','Let’s plan my holiday','Tell us about the trip you have in mind','Hello Hyderabad Holidays Co., I would like a holiday planned around my own ideas. Please help me with an itinerary and quote.'],
+      hotel:['Hotels & transfers','Send my enquiry','Hotel style, meal plan or pickup details','Hello Hyderabad Holidays Co., I would like help arranging accommodation and transfers for my upcoming trip.'],
+      group:['Group or corporate trip','Send my enquiry','Anything else about the group?','Hello Hyderabad Holidays Co., I would like a quote for a group trip.'],
+      general:['General enquiry','Send my message','Your message','Hello Hyderabad Holidays Co., I would like more information about your travel services.']};
+    const months=['Not decided yet'];{const d=new Date();d.setDate(1);for(let k=0;k<12;k++){months.push(d.toLocaleDateString('en-IN',{month:'long',year:'numeric'}));d.setMonth(d.getMonth()+1)}}
+    f.querySelectorAll('[data-ct-month]').forEach(s=>{if(!s.options.length)s.innerHTML=opt(months)});
+    f.querySelectorAll('[data-ct-budget]').forEach(s=>{if(!s.options.length)s.innerHTML=opt(['Not sure yet','Under ₹15,000','₹15,000 – ₹30,000','₹30,000 – ₹60,000','Over ₹60,000'])});
+    const today=(()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)})();
+    const v=id=>($('#'+id)||{}).value?.trim()||'';
+    if($('#ct-t-f')){$('#ct-t-f').min=today;$('#ct-t-t').min=today;$('#ct-t-f').addEventListener('change',()=>{$('#ct-t-t').min=v('ct-t-f')||today})}
+    const cur=()=>(f.querySelector('[name=ct-svc]:checked')||{}).value||'holiday';
+    const err=(id,msg)=>{const el=$('#'+id),m=$('#'+id+'-e');if(!el||!m)return !msg;if(msg){el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby',id+'-e');m.textContent=msg;m.hidden=false}else{el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');m.hidden=true}return !msg};
+    const svcWa=$('#ct-wa-svc'),chosen=$('#ct-chosen');
+    const sync=()=>{const s=cur(),d=SV[s];f.querySelectorAll('.ct-set').forEach(x=>{x.hidden=x.dataset.ct!==s;if(x.hidden)x.querySelectorAll('.ct-err').forEach(e=>{if(!e.hidden){err(e.id.replace(/-e$/,''),'')}})});
+      if(s!=='general')err('f-msg','');
+      f.querySelector('.ct-send').textContent=d[1];$('#f-msg-l').innerHTML=d[2]+(s==='general'?' <span class="req" aria-hidden="true">*</span><span class="sr-only">(required)</span>':' <span class="opt">(optional)</span>');
+      if(chosen)chosen.textContent=d[0];if(svcWa)svcWa.href=WA+encodeURIComponent(d[3]+waRef)};
+    f.addEventListener('change',e=>{if(e.target.name==='ct-svc'){sync();track('select_content',{content_type:'contact_service',item_id:cur(),page_path:location.pathname})}});
+    $('#f-msg')?.addEventListener('input',()=>{const n=$('#f-msg-n');if(n)n.textContent=v('f-msg').length.toLocaleString('en-IN')});
     let fStarted=false;
     f.addEventListener('input',e=>{if(!fStarted&&!e.target.classList.contains('hp')){fStarted=true;track('enquiry_start',{form_name:'contact_page',page_path:location.pathname})}});
     $('#ok-wa')?.addEventListener('click',()=>track('whatsapp_fallback_click',{form_name:'contact_page',page_path:location.pathname}));
-    f.addEventListener('submit',e=>{e.preventDefault();
-    const v=id=>($('#'+id)||{}).value?.trim()||'';
-    const bad=[];if(!v('f-name'))bad.push('f-name');if(!phoneOk(v('f-cc')||'+91',v('f-phone')))bad.push('f-phone');if(v('f-email')&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('f-email')))bad.push('f-email');
-    f.querySelectorAll('[aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid'));f.querySelectorAll('.field-err').forEach(x=>x.hidden=true);
-    if(bad.length){bad.forEach(id=>{$('#'+id).setAttribute('aria-invalid','true');const m=$('#'+id+'-e');if(m)m.hidden=false});$('#'+bad[0]).focus();
-      track('enquiry_error',{form_name:'contact_page',field:bad.map(x=>x.slice(2)).join(','),page_path:location.pathname});return}
-    const phone=fullPhone(v('f-cc'),v('f-phone'));
-    const lead=newLeadId();
-    const txt=['Hello Hyderabad Holidays Co., I have an enquiry.',`Name: ${v('f-name')}`,`Phone: ${phone}`,`Service: ${v('f-svc')}`,v('f-dest')?`Destination: ${v('f-dest')}`:'',v('f-msg')?`Details: ${v('f-msg')}`:'',`Ref: ${lead}`,waRef.trim()].filter(Boolean).join('\n');
-    const a=$('#ok-wa');if(a)a.href=WA+encodeURIComponent(txt);
-    const btn=f.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='Sending…';
-    sendMail({subject:'Website enquiry: '+v('f-svc')+(v('f-dest')?' – '+v('f-dest'):''),name:v('f-name'),phone,email:v('f-email'),service:v('f-svc'),destination:v('f-dest')||'-',details:v('f-msg')||'-',page:'contact.html',company:v('f-company'),form:'contact_page',kind:'contact',lead_id:lead})
-      .then(ok=>{$('#ok').hidden=!ok;$('#fail').hidden=ok;if(ok){f.reset();const r=$('#ok-ref');if(r)r.textContent=` Your reference: ${lead}.`}($('#'+(ok?'ok':'fail'))||{}).focus?.()})
-      .finally(()=>{btn.disabled=false;btn.textContent='Send enquiry'})})}
+    f.querySelector('[data-ct-retry]')?.addEventListener('click',()=>f.requestSubmit());
+    f.addEventListener('submit',e=>{e.preventDefault();const btn=f.querySelector('.ct-send');if(btn.disabled)return;const s=cur(),d=SV[s],bad=[];
+      if(s==='hotel'){const a=v('ct-t-f'),b=v('ct-t-t');
+        if(!err('ct-t-c',v('ct-t-c')?'':'Tell us the city or area.'))bad.push('ct-t-c');
+        if(!err('ct-t-f',!a?'Choose a date.':a<today?'The date can’t be in the past.':''))bad.push('ct-t-f');
+        if(!err('ct-t-t',b&&a&&b<=a?'This must be after the first date.':''))bad.push('ct-t-t')}
+      if(s==='general'&&!err('f-msg',v('f-msg')?'':'Tell us what your message is about.'))bad.push('f-msg');
+      if(!err('f-name',v('f-name')?'':'Enter your name.'))bad.push('f-name');
+      if(!err('f-phone',phoneOk(v('f-cc')||'+91',v('f-phone'))?'':'Enter a mobile number we can call, for example 98765 43210.'))bad.push('f-phone');
+      const em=v('f-email');if(!err('f-email',!em||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)?'':'Check the email address, for example name@example.com.'))bad.push('f-email');
+      $('#ok').hidden=true;$('#fail').hidden=true;
+      if(bad.length){$('#'+bad[0]).focus();track('enquiry_error',{form_name:'contact_page',field:bad.map(x=>x.replace(/^(f|ct)-/,'')).join(','),page_path:location.pathname});return}
+      // what each service adds to the email, as plain lines
+      const dest=s==='holiday'?v('f-dest'):s==='group'?v('ct-g-d'):s==='hotel'?v('ct-t-c'):'';
+      const mRaw=s==='holiday'?v('ct-h-m'):s==='custom'?v('ct-c-m'):s==='group'?v('ct-g-m'):'',month=mRaw==='Not decided yet'?'':mRaw;
+      const pax=s==='holiday'?`${v('ct-h-a')} adult(s)${v('ct-h-c')!=='0'?`, ${v('ct-h-c')} child(ren)`:''}`:s==='custom'?v('ct-c-t'):s==='group'?`Group of ${v('ct-g-s')} (${v('ct-g-k')})`:'';
+      const extra=s==='holiday'?[`Budget per person: ${v('ct-h-b')}`]:s==='custom'?[v('ct-c-i')?`Places or kind of trip: ${v('ct-c-i')}`:'',`Trip length: ${v('ct-c-l')}`,`Budget per person: ${v('ct-c-b')}`]
+        :s==='hotel'?[`Needs: ${(f.querySelector('[name=ct-need]:checked')||{}).value||'A hotel'}`,`Dates: ${v('ct-t-f')}${v('ct-t-t')?' to '+v('ct-t-t'):''}`]:s==='general'&&v('ct-s')?[`Subject: ${v('ct-s')}`]:[];
+      const details=[...extra.filter(Boolean),v('f-msg')?`Message: ${v('f-msg')}`:''].filter(Boolean).join('\n')||'-';
+      const phone=fullPhone(v('f-cc'),v('f-phone')),lead=newLeadId();
+      const txt=['Hello Hyderabad Holidays Co., I have an enquiry.',`Name: ${v('f-name')}`,`Phone: ${phone}`,`Service: ${d[0]}`,dest?`Destination: ${dest}`:'',month&&month!=='Not decided yet'?`Travel month: ${month}`:'',pax?`Travellers: ${pax}`:'',details!=='-'?`Details: ${details.replace(/\n/g,'; ')}`:'',`Ref: ${lead}`,waRef.trim()].filter(Boolean).join('\n');
+      const a=$('#ok-wa');if(a)a.href=WA+encodeURIComponent(txt);
+      btn.disabled=true;btn.setAttribute('aria-busy','true');const lbl=btn.textContent;btn.textContent='Sending…';
+      sendMail({subject:'Website enquiry: '+d[0]+(dest?' – '+dest:''),name:v('f-name'),phone,email:em,service:d[0],destination:dest||'-',...(month?{travel_month:month}:{}),...(pax?{travellers:pax}:{}),details,page:'contact.html',company:v('f-company'),form:'contact_page',kind:s,lead_id:lead})
+        .then(ok=>{$('#ok').hidden=!ok;$('#fail').hidden=ok;if(ok){f.querySelectorAll('input:not([type=radio]):not(.hp),textarea').forEach(x=>{x.value=''});const n=$('#f-msg-n');if(n)n.textContent='0';const r=$('#ok-ref');if(r)r.textContent=`Your reference: ${lead}.`}$('#'+(ok?'ok':'fail')).focus()})
+        .finally(()=>{btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent=lbl})});
+    document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a');if(!a)return;
+      if(a.hasAttribute('data-ct-email'))track('email_click',{page_path:location.pathname});
+      if(a.hasAttribute('data-ct-directions'))track('directions_click',{page_path:location.pathname})});
+    // Open now? Worked out from the published hours (Monday to Saturday, 10:00–19:30, India time)
+    const op=$('#ct-open');
+    if(op){try{const n=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Kolkata'})),day=n.getDay(),m=n.getHours()*60+n.getMinutes(),open=day!==0&&m>=600&&m<1170;
+      op.lastElementChild.textContent=open?'Open now · until 7:30 pm':`Closed now · opens ${day===6&&m>=1170||day===0?'Monday':m>=1170?'tomorrow':'today'} at 10:00 am`;op.classList.toggle('off',!open);op.hidden=false}catch(_){}}
+    // "On this page": the link for the section in view is marked
+    const jl=[...document.querySelectorAll('.ct-jump a')],js=jl.map(a=>document.querySelector(a.getAttribute('href')));
+    if(jl.length){let raf=0;const mark=()=>{raf=0;let k=-1;js.forEach((s,i)=>{if(s&&s.getBoundingClientRect().top<innerHeight*.4)k=i});if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)k=js.length-1;
+        jl.forEach((a,i)=>i===k?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))};
+      addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(mark)},{passive:true});mark()}
+    sync()}
   if(location.hash==='#enquire'&&!$('#enq'))openEnq('',{plan:true});
 
   $$('.copy').forEach(b=>b.addEventListener('click',()=>{const el=document.getElementById(b.dataset.c),t=el.textContent;

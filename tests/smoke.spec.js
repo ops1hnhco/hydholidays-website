@@ -188,7 +188,7 @@ test.describe('finding a trip', () => {
     const card = page.locator('#pkgs-list .pkg').first();
     await expect(card.locator('h3')).toHaveText('Kerala');
     await card.getByRole('button', { name: '6N/7D' }).click();
-    await page.locator('#pkgs-list .pkg').first().getByRole('button', { name: 'Enquire' }).click();
+    await page.locator('#pkgs-list .pkg').first().getByRole('button', { name: /Send an enquiry/ }).click();
     await expect(page.locator('#dq-title')).toContainText('6N/7D');
     await expect(page.locator('#dq-month')).toHaveValue(month);
     await expect(page.locator('#dq-pax')).toHaveValue('2 adults, 2 children');
@@ -269,7 +269,7 @@ test.describe('finding a trip', () => {
     await page.locator('#dq-close').click();
   });
 
-  test('packages page: catalogue, toolbar region, Clear all, chips and the duration switch', async ({ page }, info) => {
+  test('packages page: catalogue, category strip, budget chip, Clear all and the duration switch', async ({ page }, info) => {
     const sent = await setup(page);
     await page.goto('/packages.html');
     const cards = page.locator('#pkgs-list .pkg');
@@ -279,30 +279,68 @@ test.describe('finding a trip', () => {
     await expect(page.locator('#pkgs-list .badge')).toHaveCount(0);
     // A card with several durations: switching updates length, route, price, basis and link together
     const k = page.locator('#pkgs-list .pkg[data-grp="Kerala"]');
-    await expect(k.locator('.f-len')).toHaveText('4 nights / 5 days');
+    await expect(k.locator('.pk-meta b')).toHaveText('4 nights / 5 days');
     await k.getByRole('button', { name: '6N/7D' }).click();
-    await expect(k.locator('.f-len')).toHaveText('6 nights / 7 days');
-    await expect(k.locator('.f-route')).toContainText('Kovalam');
-    await expect(k.locator('.f-amt b')).toHaveText('₹14,875');
+    await expect(k.locator('.pk-meta b')).toHaveText('6 nights / 7 days');
+    await expect(k.locator('.pk-route')).toContainText('Kovalam');
+    await expect(k.locator('.pk-amt b')).toHaveText('₹14,875');
     await expect(k.locator('.f-go')).toHaveAttribute('href', 'kerala-6n7d-tour-package.html');
-    // The enquiry stays on the card as a secondary link, for the chosen duration
-    await k.getByRole('button', { name: /Enquire/ }).click();
+    // The card's WhatsApp link names that package and duration; the enquiry is a secondary button for the chosen duration
+    expect(decodeURIComponent(await k.locator('.pk-wa').getAttribute('href'))).toContain('Kerala with Kovalam package (6N/7D)');
+    await k.getByRole('button', { name: /Send an enquiry/ }).click();
     await expect(page.locator('#dq-title')).toHaveText('Kerala with Kovalam · 6N/7D');
     await page.locator('#dq-close').click();
     expect(sent.length).toBe(0);
-    // Trip type filter: a removable chip appears, Clear all shows
-    if (isMobile(info)) await page.getByRole('button', { name: 'Filters' }).click();
-    await page.locator('label.f-opt', { hasText: 'Family' }).click();
-    if (isMobile(info)) { await expect(page.locator('#fshow')).toHaveText(/^Show \d+ destinations?$/); await page.locator('#fshow').click(); }
+    // Category strip: one choice, pressed, in the URL; Clear all shows; "All packages" clears it
+    const cat = name => page.locator('#pk-cats button', { hasText: name });
+    await cat('Family').click();
     await expect(page).toHaveURL(/type=family/);
-    await expect(page.locator('.achip')).toHaveText(/Family/);
+    await expect(cat('Family')).toHaveAttribute('aria-pressed', 'true');
     if (!isMobile(info)) await expect(page.locator('#reset')).toBeVisible();
-    await page.locator('.achip').click();
+    await cat('All packages').click();
     await expect(page).not.toHaveURL(/type=/);
+    // Budget filter: a removable chip appears
+    if (isMobile(info)) await page.getByRole('button', { name: 'Filters' }).click();
+    await page.locator('label.f-opt', { hasText: 'Under ₹12,000' }).click();
+    if (isMobile(info)) { await expect(page.locator('#fshow')).toHaveText(/^Show \d+ destinations?$/); await page.locator('#fshow').click(); }
+    await expect(page).toHaveURL(/bud=u12/);
+    await expect(page.locator('.achip')).toHaveText(/Under ₹12,000/);
+    for (const p of await cards.evaluateAll(a => a.map(x => x.querySelector('.pk-amt b').textContent))) expect(+p.replace(/[^\d]/g, '')).toBeLessThan(12000);
+    await page.locator('.achip').click();
+    await expect(page).not.toHaveURL(/bud=/);
     await expect(page.locator('.achip')).toHaveCount(0);
-    // Domestic in the toolbar
-    await page.locator('.seg label', { hasText: 'Domestic' }).click();
+    // India from the category strip
+    await cat('India').click();
     expect(new Set(await cards.evaluateAll(a => a.map(x => x.dataset.r)))).toEqual(new Set(['in']));
+  });
+
+  test('packages page: search suggestions, 12 cards then "Show more", euro tours after rupee prices, inclusions only from the package', async ({ page }) => {
+    await setup(page);
+    await page.goto('/packages.html');
+    // 12 destinations first; "Show 12 more" reveals the next ones and moves focus to the first new card
+    await expect(page.locator('#pkgs-list .pkg:visible')).toHaveCount(12);
+    await page.locator('#pk-more-b').click();
+    await expect(page.locator('#pkgs-list .pkg:visible')).toHaveCount(24);
+    await expect(page.locator('#pkgs-list .pkg').nth(12).locator('h3 a')).toBeFocused();
+    // search suggestions come from real destinations and places; choosing one searches
+    await page.locator('#pk-q').fill('mun');
+    await expect(page.locator('#pk-q-list li').first()).toContainText('Munnar');
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/q=Munnar/);
+    await expect(page.locator('h1')).toHaveText('Munnar tour packages from Hyderabad');
+    // price sort keeps currencies apart: every rupee price, then the euro ones, with a note saying so
+    await page.goto('/packages.html?r=intl&sort=price');
+    await expect(page.locator('#snote')).toContainText('euros are listed after the rupee prices');
+    while (await page.locator('#pk-more-b').isVisible()) await page.locator('#pk-more-b').click();
+    const cur = await page.locator('#pkgs-list .pkg .pk-amt b').allTextContents();
+    expect(cur.findIndex(t => t.startsWith('€'))).toBe(cur.filter(t => t.startsWith('₹')).length);
+    // inclusions are taken from the package's own list; a house-boat night with all meals doesn't make Kerala "All meals"
+    await page.goto('/packages.html');
+    const tags = await page.locator('#pkgs-list .pkg[data-grp="Kerala"] .pk-incl li').allTextContents();
+    expect(tags).toContain('Breakfast');
+    expect(tags).not.toContain('All meals');
+    // destinations without a photo file show a panel naming the place, not an empty frame
+    await expect(page.locator('#pkgs-list .pkg[data-n="Vietnam"] .pk-np')).toContainText('Vietnam');
   });
 
   test('packages page on phones: filter panel opens, closes with Escape and Show results, and fits 320px', async ({ page }, info) => {
@@ -337,7 +375,7 @@ test.describe('finding a trip', () => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.goto('/packages.html');
     const row = await page.locator('#pkgs-list .pkg').evaluateAll(a => a.slice(0, 3).map(x => ({ top: Math.round(x.getBoundingClientRect().top),
-      price: Math.round(x.querySelector('.f-price').getBoundingClientRect().top), go: Math.round(x.querySelector('.f-go').getBoundingClientRect().top) })));
+      price: Math.round(x.querySelector('.pk-pr').getBoundingClientRect().top), go: Math.round(x.querySelector('.f-go').getBoundingClientRect().top) })));
     expect(new Set(row.map(r => r.top)).size).toBe(1);
     expect(new Set(row.map(r => r.price)).size).toBe(1);
     expect(new Set(row.map(r => r.go)).size).toBe(1);
@@ -347,19 +385,21 @@ test.describe('finding a trip', () => {
   });
 
   test('packages page: every card and every duration choice links to the package it shows, at that package\'s price', async ({ page }) => {
+    test.setTimeout(60000); // clicks every duration of all 49 destinations: about 20s in WebKit on its own
     await setup(page);
     await page.goto('/packages.html');
     // the A–Z list on the page names every package with its link and starting price
     const az = await page.locator('.pkg-index li').evaluateAll(l => l.map(li => ({ href: li.querySelector('a').getAttribute('href'), text: li.querySelector('a').textContent, from: li.querySelector('small').textContent })));
     const byHref = Object.fromEntries(az.map(x => [x.href, x]));
     const check = async card => {
-      const n = await card.getAttribute('data-n'), href = await card.locator('.f-go').getAttribute('href'), amt = await card.locator('.f-amt b').textContent();
+      const n = await card.getAttribute('data-n'), href = await card.locator('.f-go').getAttribute('href'), amt = await card.locator('.pk-amt b').textContent();
       expect(byHref[href], `${n} → ${href}`).toBeTruthy();
       expect(byHref[href].text, href).toMatch(new RegExp('^' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' · '));
       expect(byHref[href].from, href).toBe('from ' + amt);
       expect(await card.locator('h3 a').getAttribute('href'), n).toBe(href);
     };
     const cards = page.locator('#pkgs-list .pkg');
+    while (await page.locator('#pk-more-b').isVisible()) await page.locator('#pk-more-b').click(); // every card on screen
     for (let i = 0; i < await cards.count(); i++) {
       const grp = await cards.nth(i).getAttribute('data-grp');
       if (!grp) { await check(cards.nth(i)); continue; }
@@ -389,9 +429,9 @@ test.describe('finding a trip', () => {
       await expect(page, query).toHaveTitle(title);
     }
     // switching region updates both; back to All restores the page's own title
-    await page.locator('.seg label', { hasText: 'International' }).click();
+    await page.locator('#pk-cats button', { hasText: 'International' }).click();
     await expect(page).toHaveTitle('International holiday packages from Hyderabad | Hydholidays');
-    await page.locator('.seg label', { hasText: 'All' }).click();
+    await page.locator('#pk-cats button', { hasText: 'All packages' }).click();
     await expect(page).toHaveTitle(base);
   });
 
@@ -526,7 +566,7 @@ test.describe('finding a trip', () => {
     if (isMobile(info)) await page.getByRole('button', { name: 'Filters' }).click();
     await page.locator('label.f-opt', { hasText: 'Up to 4 nights' }).click();
     if (isMobile(info)) await page.locator('#fshow').click();
-    await page.locator('.seg label', { hasText: 'International' }).click();
+    await page.locator('#pk-cats button', { hasText: 'International' }).click();
     await expect(page).toHaveURL(/r=intl/);
     await expect(page).toHaveURL(/dur=short/);
     const nights = await page.locator('#pkgs-list .pkg').evaluateAll(a => a.map(x => +x.dataset.nights));
@@ -534,7 +574,10 @@ test.describe('finding a trip', () => {
     for (const n of nights) expect(n).toBeLessThanOrEqual(4);
     await page.reload();
     await expect(page.locator('input[name=dur][value=short]')).toBeChecked();
-    await expect(page.locator('input[name=r][value=intl]')).toBeChecked();
+    await expect(page.locator('#pk-cats button', { hasText: 'International' })).toHaveAttribute('aria-pressed', 'true');
+    // the longest band is its own choice (10 nights or more)
+    await page.goto('/packages.html?dur=xl');
+    for (const n of await page.locator('#pkgs-list .pkg').evaluateAll(a => a.map(x => +x.dataset.nights))) expect(n).toBeGreaterThanOrEqual(10);
     await page.goto('/packages.html?q=Maldives');
     await expect(page.locator('#empty')).toBeVisible();
     await page.locator('#empty-enq').click();
@@ -1766,5 +1809,129 @@ test.describe('phone usability fixes', () => {
       const labels = await page.locator('table.cmp tbody td').evaluateAll(tds => tds.map(td => td.dataset.label));
       expect(labels.every(Boolean)).toBe(true);
     }
+  });
+});
+
+test.describe('hotels & transfers and contact pages', () => {
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+  test('hotels: dates are checked, tabs keep answers, one request covers a hotel and a transfer, and success waits for the server', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/hotels.html');
+    await page.locator('.hq-send').click();
+    await expect(page.locator('#hq-dest')).toBeFocused();
+    await expect(page.locator('#hq-in-e')).toHaveText('Choose a check-in date.');
+    await page.fill('#hq-dest', 'Goa');
+    await page.fill('#hq-in', day(-2)); await page.fill('#hq-out', day(-3));
+    await page.locator('.hq-send').click();
+    await expect(page.locator('#hq-in-e')).toHaveText('Check-in can’t be in the past.');
+    await expect(page.locator('#hq-out-e')).toHaveText('Check-out must be after check-in.');
+    await page.fill('#hq-in', day(10)); await page.locator('#hq-in').dispatchEvent('change');
+    await expect(page.locator('#hq-out')).toHaveValue(day(12));
+    // rooms and guests: a child adds an age choice; Escape closes the panel back to its button
+    await page.locator('#hq-g').click();
+    await page.getByRole('button', { name: 'Children: one more' }).click();
+    await expect(page.locator('#hq-ages select')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#hq-g')).toBeFocused();
+    await expect(page.locator('#hq-g')).toHaveText('1 room · 2 adults · 1 child');
+    // arrow keys move between tabs and the hotel answers stay
+    await page.locator('#hq-t-hotel').focus(); await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#hq-t-transfer')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.hq-send')).toHaveText('Request transfer quote');
+    await page.locator('label', { hasText: 'Airport pickup and drop' }).click();
+    await expect(page.locator('#hq-ret')).toBeVisible();
+    await page.fill('#hq-from', 'Goa airport'); await page.fill('#hq-to', 'Baga'); await page.fill('#hq-date', day(10)); await page.fill('#hq-ret', day(8));
+    await page.locator('#hq-t-both').click();
+    await expect(page.locator('#hq-dest')).toHaveValue('Goa');
+    await page.fill('#hq-n', 'QA TEST, please ignore'); await page.fill('#hq-ph', '98765 43210');
+    await page.locator('.hq-send').click();
+    await expect(page.locator('#hq-ret-e')).toHaveText('The return can’t be before the first transfer.');
+    expect(sent.length).toBe(0);
+    await page.fill('#hq-ret', day(15));
+    // the WhatsApp text carries the trip, never the name or number
+    const wa = new URL(await page.locator('#hq-wa').getAttribute('href')).searchParams.get('text');
+    expect(wa).toContain('hotel accommodation in Goa');
+    expect(wa).toContain('an airport pickup and drop from Goa airport to Baga');
+    expect(wa).not.toMatch(/QA TEST|98765/);
+    await page.locator('.hq-send').click();
+    await expect(page.locator('.hq-state.ok')).toBeFocused();
+    expect(sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ form: 'hotels_page', kind: 'both', service: 'Hotel and transfer quote', destination: 'Goa', phone: '+91 98765 43210' });
+    expect(sent[0].details).toContain('Child 1 age: 5');
+    expect(sent[0].details).toContain('Transfer: airport pickup and drop');
+    await expect(page.locator('.hq-ref')).toContainText(sent[0].lead_id);
+    // the vehicle picker fills the form
+    await page.goto('/hotels.html');
+    await page.locator('[data-hq-veh="Tempo traveller"]').click();
+    await expect(page.locator('#hq-t-transfer')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#hq-veh')).toHaveValue('Tempo traveller');
+  });
+
+  test('hotels: a failed send keeps the details and offers the same request on WhatsApp', async ({ page }) => {
+    const sent = await setup(page, { fail: true });
+    await page.goto('/hotels.html');
+    await page.fill('#hq-dest', 'Kerala'); await page.fill('#hq-in', day(20)); await page.locator('#hq-in').dispatchEvent('change');
+    await page.fill('#hq-n', 'QA TEST, please ignore'); await page.fill('#hq-ph', '98765 43210');
+    await page.locator('.hq-send').click();
+    await expect(page.locator('.hq-state.bad')).toBeFocused();
+    await expect(page.locator('.hq-state.ok')).toHaveCount(0);
+    await expect(page.locator('#hq-dest')).toHaveValue('Kerala');
+    const wa = new URL(await page.locator('[data-hq-fallback]').getAttribute('href')).searchParams.get('text');
+    expect(wa).toContain('Ref: ' + sent[0].lead_id);
+  });
+
+  test('contact: service tiles change the questions and keep answers; errors sit under their fields; the email says which service', async ({ page }) => {
+    const sent = await setup(page);
+    await page.goto('/contact.html');
+    const tile = v => page.locator(`label:has(input[name=ct-svc][value=${v}])`).click();
+    await tile('custom');
+    await expect(page.locator('#ct-c-i')).toBeVisible();
+    await expect(page.locator('#f-dest')).toBeHidden();
+    await expect(page.locator('.ct-send')).toHaveText('Let’s plan my holiday');
+    await expect(page.locator('#ct-chosen')).toHaveText('Custom holiday');
+    expect(new URL(await page.locator('#ct-wa-svc').getAttribute('href')).searchParams.get('text')).toContain('planned around my own ideas');
+    await tile('holiday'); await page.fill('#f-dest', 'Kashmir'); await tile('hotel'); await tile('holiday');
+    await expect(page.locator('#f-dest')).toHaveValue('Kashmir');
+    // the field's name is its label only; the error is described separately
+    await page.locator('#enq [type=submit]').click();
+    await expect(page.getByRole('textbox', { name: 'Full name (required)' })).toBeFocused();
+    await expect(page.locator('#f-name')).toHaveAttribute('aria-describedby', 'f-name-e');
+    await tile('general');
+    await page.locator('#enq [type=submit]').click();
+    await expect(page.locator('#f-msg-e')).toBeVisible();
+    await tile('hotel');
+    await page.fill('#ct-t-c', 'Goa'); await page.fill('#ct-t-f', day(5));
+    await page.fill('#f-name', 'QA TEST, please ignore'); await page.fill('#f-phone', '98765 43210');
+    await expect(page.locator('#f-msg-e')).toBeHidden();
+    await page.locator('#enq [type=submit]').click();
+    await expect(page.locator('#ok')).toBeFocused();
+    expect(sent[0]).toMatchObject({ form: 'contact_page', kind: 'hotel', service: 'Hotels & transfers', destination: 'Goa' });
+    expect(sent[0].details).toContain('Needs: A hotel');
+  });
+
+  test('contact: a failed send keeps everything and Try again sends once more', async ({ page }) => {
+    const sent = await setup(page, { fail: true });
+    await page.goto('/contact.html');
+    await page.fill('#f-name', 'QA TEST, please ignore'); await page.fill('#f-phone', '98765 43210'); await page.fill('#f-msg', 'QA test message');
+    await page.locator('#enq [type=submit]').click();
+    await expect(page.locator('#fail')).toBeFocused();
+    await expect(page.locator('#ok')).toBeHidden();
+    await expect(page.locator('#f-msg')).toHaveValue('QA test message');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => sent.length).toBe(2);
+  });
+
+  test('contact and hotels pages have breadcrumb data and keep the business details', async ({ page }) => {
+    for (const [url, type] of [['/contact.html', 'ContactPage'], ['/hotels.html', 'Service']]) {
+      await page.goto(url);
+      const ld = await page.locator('script[type="application/ld+json"]').evaluateAll(s => s.map(x => JSON.parse(x.textContent)['@type']));
+      expect(ld, url).toContain('BreadcrumbList');
+      expect(ld, url).toContain(type);
+      await expect(page.locator('main a[href="tel:+917075040406"]').first(), url).toBeVisible();
+    }
+    await page.goto('/contact.html');
+    await expect(page.locator('main')).toContainText('Flat No. 406, 4th Floor, Gayathri Residency, KPHB 6th Phase Road, near MedPlus, Kukatpally, Hyderabad, Telangana 500085');
+    await expect(page.locator('main')).toContainText('Monday to Saturday, 10:00 am – 7:30 pm');
   });
 });
