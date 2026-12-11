@@ -1,5 +1,97 @@
 [
   {
+    "date": "2026-12-12",
+    "file": "blog/2026-12-12-sabarimala-high-court-strict-daily-pilgrim-cap.html",
+    "title": "Sabarimala: High Court orders strict 90,000 daily cap",
+    "description": "Kerala High Court orders police to stop pilgrims without a valid pass at Sabarimala. What Hyderabad devotees should know before travelling this season.",
+    "category": "Travel advisory",
+    "topic": "Sabarimala High Court order on strict 90,000 daily pilgrim cap",
+    "sources": [
+      "https://www.barandbench.com/news/litigation/strictly-enforce-90000-daily-pilgrim-limit-at-sabarimala-dont-permit-those-without-valid-booking-kerala-high-court",
+      "https://indianmasterminds.com/news/judiciary/kerala-high-court-sabarimala-crowd-control-256723/"
+    ],
+    "place": "Sabarimala, Kerala",
+    "region": "South India",
+    "dates": "10 December 2026",
+    "glance": [
+      {
+        "label": "What changes",
+        "value": "Strict 90,000 daily cap enforced"
+      },
+      {
+        "label": "Order date",
+        "value": "10 December 2026"
+      },
+      {
+        "label": "Who it affects",
+        "value": "Pilgrims going to Sabarimala"
+      },
+      {
+        "label": "Entry needs",
+        "value": "Virtual Q or authorised spot pass"
+      }
+    ],
+    "body": {
+      "summary": "On 10 December 2026, the Kerala High Court directed the Travancore Devaswom Board and police to strictly enforce the 90,000 daily pilgrim limit at Sabarimala. Devotees from Hyderabad, Telangana and Andhra Pradesh should travel only with a valid booking on their allotted date.",
+      "sections": [
+        {
+          "heading": "What the High Court has ordered",
+          "paragraphs": [
+            "On Thursday 10 December 2026, the Kerala High Court directed the Travancore Devaswom Board (TDB) and the police to strictly enforce the daily limit of 90,000 pilgrims at Sabarimala. This is an update to our 20 November article on booking and crowd rules.",
+            "Only pilgrims with Virtual Q bookings are to be allowed in on their allotted dates. No one may go on to Sannidhanam without a valid Virtual Q confirmation or an authorised spot-booking pass.",
+            "The Court also allowed spot bookings to be suspended temporarily when the limit is crossed."
+          ],
+          "bullets": []
+        },
+        {
+          "heading": "Why the Court stepped in",
+          "paragraphs": [
+            "The police report said 1,11,658 pilgrims reached Sannidhanam on 7 December, which was 21,658 above the limit. It also said about 4,000 to 6,000 pilgrims a day were entering with only Aadhaar verification and no Virtual Q or spot pass.",
+            "At the 8 December hearing, the Court was told about 1.30 lakh pilgrims had gathered. It noted that crowd density had reached the Red Zone of more than four persons per square metre. Police were directed to let no one without a valid pass go uphill from Pamba. The 90,000 limit stays even if the temple extends its closing time by an hour."
+          ],
+          "bullets": []
+        },
+        {
+          "heading": "Hourly limits and arrangements",
+          "paragraphs": [
+            "Hourly limits are 4,000 pilgrims during the 18 hours the temple is open and 3,000 during the six hours it is closed. When inflow nears the daily or hourly limits, police may throttle or temporarily suspend spot-booking counters at Nilakkal, Erumeli and Sathram.",
+            "The Court also gave directions on facilities:"
+          ],
+          "bullets": [
+            "KSRTC must run enough buses between Pamba and Nilakkal.",
+            "KSRTC may issue Pamba tickets only to pilgrims holding valid booking confirmations.",
+            "The TDB must provide barricading, cooling facilities, food, drinking water and toilets at the Nilakkal waiting sheds."
+          ]
+        },
+        {
+          "heading": "What it means for your trip",
+          "paragraphs": [
+            "Travelling without a booking now carries a real risk of being stopped. Spot booking can be suspended at short notice when crowds peak, so do not plan to rely on it.",
+            "Reports differ on how the 90,000 cap is split between Virtual Q and spot slots, so check the current numbers on the official Sabarimala Virtual Q booking site and with the TDB. The case is ongoing and more orders may follow, so rules and numbers may change."
+          ],
+          "bullets": []
+        }
+      ],
+      "what_to_do": [
+        "Book a Virtual Q slot on the official Sabarimala site and travel only on your allotted date.",
+        "Carry your booking confirmation; Aadhaar alone will not be enough to go uphill.",
+        "Check the latest TDB and Kerala Police announcements before you leave.",
+        "For help with stays and transfers around your trip, WhatsApp us on +91 70750 40406 or visit https://www.hydholidays.com/."
+      ],
+      "sources": [
+        {
+          "title": "Bar & Bench: Strictly enforce 90,000 daily pilgrim limit at Sabarimala",
+          "url": "https://www.barandbench.com/news/litigation/strictly-enforce-90000-daily-pilgrim-limit-at-sabarimala-dont-permit-those-without-valid-booking-kerala-high-court"
+        },
+        {
+          "title": "Indian Masterminds: Kerala High Court on Sabarimala crowd control",
+          "url": "https://indianmasterminds.com/news/judiciary/kerala-high-court-sabarimala-crowd-control-256723/"
+        }
+      ],
+      "related": "hotels.html"
+    }
+  },
+  {
     "date": "2026-12-09",
     "file": "blog/2026-12-09-ramoji-film-city-winter-fest-carnival-2026.html",
     "title": "Ramoji Film City Winter Fest Carnival from 17 December",
