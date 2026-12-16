@@ -1,5 +1,104 @@
 [
   {
+    "date": "2026-12-16",
+    "file": "blog/2026-12-16-araku-valley-winter-rush-mist-crowds.html",
+    "title": "Araku Valley winter rush: cold, mist and full hotels",
+    "description": "Araku in Andhra Pradesh is busy this winter. Local reports note cold mornings, Vanjangi mist, full hotels and heavy weekend traffic. Plan dates carefully.",
+    "category": "Travel advisory",
+    "topic": "Araku Valley winter rush, mist and weekend crowds",
+    "sources": [
+      "https://news.hellovizag.in/tourist-rush-increases-in-asr-agency-areas-as-temperatures-drop",
+      "https://newsmeter.in/lifestyle/vanjangi-meghala-hills-in-ap-turn-into-a-sea-of-clouds-as-winter-mist-covers-the-landscape-781205",
+      "https://www.etvbharat.com/te/state/tourism-rush-in-araku-valley-during-winter-season-alluri-sitarama-raju-district-aps26120801786"
+    ],
+    "place": "Araku Valley, Andhra Pradesh",
+    "region": "South India",
+    "glance": [
+      {
+        "label": "Where",
+        "value": "Araku Valley, ASR district, Andhra Pradesh"
+      },
+      {
+        "label": "Best months",
+        "value": "December and January for the cloud view"
+      },
+      {
+        "label": "Crowds",
+        "value": "Hotels full on 5–6 December weekend"
+      },
+      {
+        "label": "Check",
+        "value": "Vanjangi road access before you go"
+      }
+    ],
+    "body": {
+      "summary": "Local news reports say falling temperatures have brought big crowds to Araku Valley and the ASR district Agency areas, with hotels full over the 5–6 December weekend. Families from Hyderabad planning a Christmas or New Year trip should plan dates and timings early.",
+      "sections": [
+        {
+          "heading": "What local reports say",
+          "paragraphs": [
+            "Hello Vizag reported a big rise in tourists in the Agency areas of Alluri Sitharama Raju (ASR) district as temperatures dropped. The weekend of 5–6 December saw heavy crowds.",
+            "On Sunday 6 December, minimum temperatures were between 8°C and 15°C. Minumuluru was about 8°C, Paderu about 10°C and Chintapalli about 13°C. Thick fog covered parts of Araku, Chintapalli, Hukumpeta and Dumbriguda in the early morning.",
+            "These are local news reports, not an official tourism-department notice."
+          ],
+          "bullets": []
+        },
+        {
+          "heading": "Crowds, hotels and roads",
+          "paragraphs": [
+            "Borra Caves had about 5,650 visitors on Sunday 6 December and stayed open until 7:30 PM because of the rush. Hotels and accommodation in Araku and nearby areas were fully occupied that weekend, and several ghat-road stretches saw heavy traffic.",
+            "Taxi operators were reportedly charging ₹6,000–₹10,000 per day, depending on seating capacity. This is what was reported at the time, not a fixed tariff.",
+            "Places named as busy included:"
+          ],
+          "bullets": [
+            "Madagada Viewpoint and Galikonda Viewpoint",
+            "Chaparai and Katika Waterfalls",
+            "Borra Caves and the Araku Tribal Museum",
+            "Sunkarametta Church, coffee gardens and the wooden bridge"
+          ]
+        },
+        {
+          "heading": "Vanjangi and the sea of clouds",
+          "paragraphs": [
+            "On Sunday 13 December, thick mist covered the Vanjangi Meghala Hills, near Paderu at about 3,400 feet, giving a sea of clouds look, according to NewsMeter. It says December and January are ideal months for this, and tourists often start early to reach the hilltop for sunrise.",
+            "Hello Vizag noted that Madagada Viewpoint drew many sunrise visitors, particularly as access to Vanjangi Viewpoint remained affected by damaged roads. The later NewsMeter report shows tourists at Vanjangi but says nothing about road repair. Cloud views depend on the weather on the day, and nothing guarantees them.",
+            "NewsMeter also says the growing popularity of these hill destinations has drawn attention to the need for better road connectivity, amenities and safety arrangements.",
+            "ETV Bharat (Telugu) adds that Madagada View Point is about 8 km from Araku. It also names Padmapuram Gardens, parachute rides and Dhimsa dance among the draws, and says the NH-516E green highway corridor has made the journey easier."
+          ],
+          "bullets": []
+        },
+        {
+          "heading": "Planning for Christmas and New Year",
+          "paragraphs": [
+            "The figures above are from the 5–6 December weekend and may differ now. With the Christmas and New Year break close, rooms and transfers may fill fast, so it helps to book early and choose weekdays where you can."
+          ],
+          "bullets": []
+        }
+      ],
+      "what_to_do": [
+        "Check the current road and access status for Vanjangi locally before planning a sunrise trip.",
+        "Book hotels and transfers early for the Christmas and New Year dates, and avoid weekends if you can.",
+        "Start early for viewpoints, and carry warm clothes for cold mornings.",
+        "WhatsApp us on +91 70750 40406 to arrange stays and transfers."
+      ],
+      "sources": [
+        {
+          "title": "Hello Vizag: Tourist rush increases in ASR Agency areas as temperatures drop",
+          "url": "https://news.hellovizag.in/tourist-rush-increases-in-asr-agency-areas-as-temperatures-drop"
+        },
+        {
+          "title": "NewsMeter: Vanjangi Meghala Hills turn into a sea of clouds",
+          "url": "https://newsmeter.in/lifestyle/vanjangi-meghala-hills-in-ap-turn-into-a-sea-of-clouds-as-winter-mist-covers-the-landscape-781205"
+        },
+        {
+          "title": "ETV Bharat (Telugu): Tourism rush in Araku Valley during winter",
+          "url": "https://www.etvbharat.com/te/state/tourism-rush-in-araku-valley-during-winter-season-alluri-sitarama-raju-district-aps26120801786"
+        }
+      ],
+      "related": "hotels.html"
+    }
+  },
+  {
     "date": "2026-12-12",
     "file": "blog/2026-12-12-sabarimala-high-court-strict-daily-pilgrim-cap.html",
     "title": "Sabarimala: High Court orders strict 90,000 daily cap",
