@@ -52,7 +52,7 @@ async function choose(client, model, post, scenes, pool, what, dir) {
 
 ${list}
 
-Give each scene the one or two items that suit it best, best first; two only if they are clearly different views. Use an item once only, and try to cover as many scenes as you can, but leave a scene out if none is right. An item must show the place in the scene's label, or an unmistakable example of what the label or its detail says in that same region: for "Day 2: Munnar Tea Gardens", tea hills in Kerala; for "Day 4: Alleppey Houseboat", a Kerala houseboat or backwaters. A similar-looking place elsewhere is not acceptable, and neither is an item whose tags name a different place. The opening scene can be any striking view of the trip. The picture is cropped to a tall 9:16 frame around its centre, so the subject should be near the middle. Items marked "our own clip" were filmed by us at the place named in their tags: use them wherever they fit, before stock footage. Prefer bright, lively pictures with movement: water, boats, people walking, drone views. Reject animation, AI-generated or heavily filtered pictures, watermarks, text, logos, flags, close-up recognisable faces, children as the main subject, and dark or shaky footage. Leaving a scene out is far better than a misleading picture.` });
+Give each scene the one or two items that suit it best, best first; two only if they are clearly different views. Use an item once only, and try to cover as many scenes as you can, but leave a scene out if none is right. An item must show the place in the scene's label, or an unmistakable example of what the label or its detail says in that same region: for "Day 2: Munnar Tea Gardens", tea hills in Kerala; for "Day 4: Alleppey Houseboat", a Kerala houseboat or backwaters. A similar-looking place elsewhere is not acceptable, and neither is an item whose tags name a different place. The opening scene can be any striking view of the trip. The picture is cropped to a tall 9:16 frame around its centre, so the subject should be near the middle. Items marked "our own clip" were filmed by us at the place named in their tags: use them wherever they fit, before stock footage. Prefer bright, lively pictures with movement: water, boats, people walking, drone views. Reject military aircraft, ships and vehicles, accidents, protests, animation, AI-generated or heavily filtered pictures, watermarks, text, logos, flags, close-up recognisable faces, children as the main subject, and dark or shaky footage. Leaving a scene out is far better than a misleading picture.` });
   const res = await client.beta.messages.parse({
     model, max_tokens: 6000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     output_config: { effort: 'medium', format: betaZodOutputFormat(Picks) },
@@ -120,6 +120,83 @@ export async function findFootage(client, model, post, used, dir) {
   return scenes;
 }
 
+// ---- A second, strict look ----
+
+const Verdicts = z.object({ verdicts: z.array(z.object({
+  picture: z.number().int(),
+  seen: z.string().describe('What the picture shows, in one sentence, before comparing it with the label'),
+  place: z.enum(['yes', 'no', 'unsure']).describe('Is this the place in the label?'),
+  detail: z.boolean().describe('false if the detail names something to see that this picture does not show'),
+})) });
+
+// Keeps the pictures that were confirmed. A detail that no picture left in its scene bears out is dropped, and
+// pictures that do bear it out come first. Anything without a clear yes counts as a no. shown: [{ scene, item }].
+export function applyVerdicts(scenes, shown, verdicts) {
+  const by = new Map(verdicts.map(v => [shown[v.picture - 1]?.item, v]));
+  const ok = x => by.get(x)?.place === 'yes', bears = x => Boolean(by.get(x)?.detail);
+  return scenes.map(s => {
+    const keep = list => list.filter(ok).sort((a, b) => bears(b) - bears(a));
+    const clips = keep(s.clips), photos = keep(s.photos), left = [...clips, ...photos];
+    return { ...s, clips, photos, done: left.length > 0, detail: left.length && !left.some(bears) ? '' : s.detail };
+  });
+}
+
+// What viewers will see of a clip (three moments) or photo, cropped as it is in the Reel.
+async function asShown(x, dir) {
+  const crop = b => sharp(b).rotate().resize(432, 768, { fit: 'cover', position: x.file ? 'centre' : sharp.strategy.attention }).jpeg({ quality: 82 }).toBuffer();
+  if (!x.file) return [await crop(x.buffer)];
+  const out = [];
+  for (const at of [0.2, 0.5, 0.8]) {
+    const frame = path.join(dir, 'frame.jpg');
+    ffmpeg(['-ss', (x.duration * at).toFixed(2), '-i', x.file, '-frames:v', '1', frame]);
+    out.push(await crop(fs.readFileSync(frame)));
+  }
+  return out;
+}
+
+// Looks again at each chosen picture beside its exact label. If the check itself fails, nothing is confirmed.
+export async function confirmFootage(client, model, post, scenes, dir) {
+  const shown = scenes.flatMap(scene => [...scene.clips, ...scene.photos].map(item => ({ scene, item })));
+  if (!shown.length) return scenes;
+  let verdicts = [];
+  try {
+    const content = [];
+    for (const [i, { scene: s, item }] of shown.entries()) {
+      content.push({ type: 'text', text: `PICTURE ${i + 1}. Label: ${s.title ? `${s.place} (opening shot: any view of this destination)` : s.place}. Detail: ${s.detail || 'none'}. Its own tags: ${item.tags || 'none'}` });
+      for (const b of await asShown(item, dir)) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b.toString('base64') } });
+    }
+    content.push({ type: 'text', text: `These pictures were chosen for a travel Reel about ${post.topic}. Each is shown to the public with its label and detail, and nobody else checks them. Be the last, strict check: someone who lives there must not find a mistake. A clip is shown as three frames.
+
+For each picture, first say what you see, then compare.
+- place is "yes" only if you can tell that it is the labelled place itself, from landmarks, the shape of the land, writing, or tags that name it and agree with the picture. Another lake, temple, beach or town in the same region is "no", however similar. For example, a lake with Mount Fuji rising straight from its far shore is one of the Fuji Five Lakes, not Lake Ashi, where the mountain stands behind hills.
+- A close-up, texture, plain water, sky or anything else that could be anywhere is "no", and so is a picture that does not show what the label names (a boat trip needs that boat trip).
+- "unsure" if you cannot tell. It is then not used, which is fine.
+- detail is false if it names something to see (a gate in the lake, a view, a kind of ship) that the picture does not show. It is true if there is no detail, or it is only background, such as a date or an old name.` });
+    const res = await client.beta.messages.parse({
+      model, max_tokens: 8000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'medium', format: betaZodOutputFormat(Verdicts) },
+      messages: [{ role: 'user', content }],
+    });
+    verdicts = res.parsed_output?.verdicts || [];
+  } catch (err) { console.log(`Picture check failed, so no picture is confirmed: ${err.message}`); }
+  for (const v of verdicts) console.log(`  Picture check, ${shown[v.picture - 1]?.scene.place}: ${v.place}${v.detail ? '' : ', detail not shown'}. ${v.seen}`);
+  return applyVerdicts(scenes, shown, verdicts);
+}
+
+// Footage for posts that go out unseen: found, checked strictly, and searched for once more where it fell short.
+export async function findConfirmedFootage(client, model, post, used, dir) {
+  const first = await findFootage(client, model, post, used, dir);
+  const scenes = await confirmFootage(client, model, post, first, dir);
+  const missing = scenes.filter(s => !s.title && !s.done);
+  if (!missing.length) return scenes;
+  console.log(`Looking again for: ${missing.map(s => s.place).join(', ')}`);
+  const again = path.join(dir, 'again');
+  fs.mkdirSync(again, { recursive: true }); // apart, so the clips already chosen are not overwritten
+  const seen = new Set([...used, ...first.flatMap(s => [...s.clips, ...s.photos]).map(x => x.id)]);
+  const more = await confirmFootage(client, model, post, await findFootage(client, model, { ...post, scenes: missing.map(({ label, place, detail, query }) => ({ label, place, detail, query })) }, seen, again), again);
+  return scenes.map(s => (s.title ? (s.done ? s : more[0]) : s.done ? s : more[1 + missing.indexOf(s)]));
+}
+
 // ---- Text ----
 
 // One bright colour a day for the place names, so a feed of Reels doesn't look the same.
@@ -160,8 +237,8 @@ async function sceneText(s, accent, n, total) {
 }
 
 // The days as a list, for when some have no picture of their own.
-async function planText(scenes, accent) {
-  const rows = [], head = await fit('Your plan', { font: SERIF, weight: 700 }, 800, 1, 110, 60);
+async function planText(scenes, accent, heading = 'Your plan') {
+  const rows = [], head = await fit(heading, { font: SERIF, weight: 700 }, 800, 1, 110, 60);
   for (const s of scenes.slice(0, MAX_SCENES)) rows.push([await fit(s.label || '•', { font: SANS, weight: 700 }, 210, 1, 42, 24), await fit(s.place, { font: SANS, weight: 700, lh: 1.15 }, 580, 2, 46, 28)]);
   let y = 330 + head.h + 40;
   const layers = [{ s: draw(head, C, 330, '#fff', mid), at: 0, move: 'zoom' }];
@@ -234,7 +311,7 @@ export function musicBeat(file, length = 30) {
 const CUTS = [['whip', 'slideleft', 0], ['zoom'], ['whip', 'slideup', 90], ['flash'], ['whip', 'slideright', 0], ['zoom'], ['whip', 'slidedown', 90], ['flash']];
 const GRADE = 'eq=contrast=1.06:saturation=1.16,unsharp=5:5:0.4';
 
-// scenes: from findFootage. title: { big, small, price, cta }.
+// scenes: from findFootage. title: { big, small, price, cta, list }; list heads the list of scenes.
 export async function renderReel({ title, scenes, look: turn, music, dir, out }) {
   await loadLogo();
   const p = paletteFor(turn), accent = ACCENTS[turn % ACCENTS.length];
@@ -253,7 +330,7 @@ export async function renderReel({ title, scenes, look: turn, music, dir, out })
   const parts = [
     { pics: first.length ? first : [plain], seconds: beats(3), text: await titleText(title, accent, p) },
     ...await Promise.all(days.map(async (s, i) => ({ pics: pics(s).length ? pics(s) : [plain], seconds: beats(3), text: await sceneText(s, accent, i, days.length) }))),
-    ...(listed ? [{ pics: first.length ? [...first].reverse() : [plain], seconds: beats(all.length > 5 ? 5 : 4), late: true, text: await planText(all, accent) }] : []),
+    ...(listed ? [{ pics: first.length ? [...first].reverse() : [plain], seconds: beats(all.length > 5 ? 5 : 4), late: true, text: await planText(all, accent, title.list) }] : []),
     { pics: [last || plain], seconds: beats(3.8), late: true, text: await endText(title, accent, p) },
   ];
   const total = parts.reduce((t, s) => t + s.seconds, 0);
@@ -321,7 +398,7 @@ export async function renderReel({ title, scenes, look: turn, music, dir, out })
   if (flashes.length) fx.push(`eq=brightness='0.45*(${flashes.map(c => `pow(${near(c, c.kind === 'flash' ? 0.12 : 0.07)},2)`).join('+')})':eval=frame`);
   if (fx.length) { f.push(`[${last2}]${fx.join(',')}[fx]`); last2 = 'fx'; }
   inputs.push(...(music ? ['-stream_loop', '-1', '-ss', start.toFixed(2), '-i', music] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo']));
-  f.push(`[${last2}]fade=t=out:st=${(total - 0.4).toFixed(3)}:d=0.4,format=yuv420p[v]`, `[${k}:a]afade=t=in:st=0:d=0.1,afade=t=out:st=${(total - 2).toFixed(3)}:d=2[a]`);
+  f.push(`[${last2}]fade=t=out:st=${(total - 0.4).toFixed(3)}:d=0.4,format=yuv420p[v]`, `[${k}:a]atrim=duration=${total.toFixed(3)},loudnorm=I=-15:TP=-1.5:LRA=11,aresample=44100,afade=t=in:st=0:d=0.1,afade=t=out:st=${(total - 2).toFixed(3)}:d=2[a]`);
   ffmpeg([...inputs, '-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-t', total.toFixed(3), '-r', '30',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '12M', '-bufsize', '24M', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out]);
   return out;
