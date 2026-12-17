@@ -30,7 +30,7 @@ import { PACKAGE_GUIDE, checkPost, nextPackages, packageBrief } from './packages
 import { MOODS, chooseMusic } from './music.js';
 import { checkVideo, hooksOf, repeats } from './quality.js';
 import { FORMATS, WORLD_KIND, WORLD_WRITE_GUIDE, checkWorldPost, nextWorldPlan, worldGuide } from './worldwide.js';
-import { MAX_SCENES, findFootage, renderReel } from './reel.js';
+import { MAX_SCENES, findConfirmedFootage, findFootage, renderReel } from './reel.js';
 import { lookName, nextLook, stillImage } from './styles.js';
 
 const env = (k, d) => (process.env[k] || d);
@@ -497,7 +497,7 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 const used = new Set(history.slice(-20).flatMap(h => [h.photo, ...(h.media || [])]).filter(Boolean));
 const photo = await findPhoto(client, post, used);
 console.log(`Photo: ${photo ? `${photo.url} (search "${photo.query}")` : 'none that shows the subject, plain pattern'}`);
-const scenes = await findFootage(client, MODEL, post, used, OUT_DIR);
+const scenes = await (plan ? findConfirmedFootage : findFootage)(client, MODEL, post, used, OUT_DIR);
 const clips = scenes.flatMap(s => s.clips), stills = scenes.flatMap(s => s.photos);
 console.log(`Reel:\n${scenes.map(s => `- ${s.title ? 'Title' : s.label || 'Scene'}: ${s.place} · ${[...s.clips.map(c => `clip ${c.url}`), ...s.photos.map(p => `photo ${p.url}`)].join(', ') || 'nothing that shows it'}`).join('\n')}`);
 // A worldwide Reel is nothing without real pictures of the place.

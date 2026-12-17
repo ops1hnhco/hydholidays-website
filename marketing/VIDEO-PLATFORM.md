@@ -36,7 +36,7 @@ There is no database. The history is a JSON file in the GitHub Actions cache; ne
 | 12 | Automation | Steps 5-14 for packages | Steps 1-14 for the world too | Steps 15-16 (phase 2) |
 | 15 | Learning from results | None | Post ids saved, ready for it | Phase 2 |
 | 16 | Multi-tenant, API | None | None | Phase 3, in Adisy.VideoStudio |
-| 17, 18 | Safety and tests | Price and fact checks | Video and repeat checks, 17 tests, CI job | Grows with each phase |
+| 17, 18 | Safety and tests | Price and fact checks | Video and repeat checks, 21 tests, CI job | Grows with each phase |
 
 ## Next phases
 
@@ -58,10 +58,11 @@ Music is free. The worldwide post adds one daily run with web research (up to 25
 
 ## Tested
 
-- 17 automated tests: rotation over a year, music licences and repeats, post rules, repeat detection, and faulty videos.
+- 21 automated tests: rotation over a year, music licences and repeats, post rules, repeat detection, and faulty videos.
 - Full dry runs of a worldwide and a package post, with real music, real Wikimedia photos and a real render, but **stand-in answers instead of Claude** and no Pixabay clips, because those keys are only on GitHub.
 - Eight offline scenarios covering every post type, held posts, a refused Reel and no music site, with posting to stand-in Facebook, Instagram and YouTube servers.
-- **Not tested:** live Claude research and writing for worldwide posts, Pixabay clips for them, and posting.
+- A dry run on GitHub with the real services (17 December 2026, Hakone in Japan): facts, captions and music were right, but three scenes did not match their labels. The strict second picture check was added after it.
+- **Not tested:** the strict picture check with real Claude answers, and real posting.
 
 ## Known limits
 

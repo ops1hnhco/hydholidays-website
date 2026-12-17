@@ -38,6 +38,8 @@ Posts go live without review. Each run's captions, sources, research notes and r
   `marketing/music` are the fallback.
 - **Checks** (`quality.js`): opening lines too close to an earlier post's are rewritten. A video that is silent,
   black, frozen, the wrong size or unplayable is not posted; Facebook and Instagram get the image instead.
+- **Pictures of worldwide posts** are checked twice: the second, stricter look compares each picture with its exact
+  label, drops any that is wrong or uncertain, and searches once more. With fewer than three scenes left, the post is held.
 - To stop the worldwide posts, delete the `23 16 * * *` line in the workflow.
 - Tests: `npm test`. What is still to come: [VIDEO-PLATFORM.md](VIDEO-PLATFORM.md).
 

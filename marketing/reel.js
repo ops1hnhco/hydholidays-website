@@ -120,6 +120,83 @@ export async function findFootage(client, model, post, used, dir) {
   return scenes;
 }
 
+// ---- A second, strict look ----
+
+const Verdicts = z.object({ verdicts: z.array(z.object({
+  picture: z.number().int(),
+  seen: z.string().describe('What the picture shows, in one sentence, before comparing it with the label'),
+  place: z.enum(['yes', 'no', 'unsure']).describe('Is this the place in the label?'),
+  detail: z.boolean().describe('false if the detail names something to see that this picture does not show'),
+})) });
+
+// Keeps the pictures that were confirmed. A detail that no picture left in its scene bears out is dropped, and
+// pictures that do bear it out come first. Anything without a clear yes counts as a no. shown: [{ scene, item }].
+export function applyVerdicts(scenes, shown, verdicts) {
+  const by = new Map(verdicts.map(v => [shown[v.picture - 1]?.item, v]));
+  const ok = x => by.get(x)?.place === 'yes', bears = x => Boolean(by.get(x)?.detail);
+  return scenes.map(s => {
+    const keep = list => list.filter(ok).sort((a, b) => bears(b) - bears(a));
+    const clips = keep(s.clips), photos = keep(s.photos), left = [...clips, ...photos];
+    return { ...s, clips, photos, done: left.length > 0, detail: left.length && !left.some(bears) ? '' : s.detail };
+  });
+}
+
+// What viewers will see of a clip (three moments) or photo, cropped as it is in the Reel.
+async function asShown(x, dir) {
+  const crop = b => sharp(b).rotate().resize(432, 768, { fit: 'cover', position: x.file ? 'centre' : sharp.strategy.attention }).jpeg({ quality: 82 }).toBuffer();
+  if (!x.file) return [await crop(x.buffer)];
+  const out = [];
+  for (const at of [0.2, 0.5, 0.8]) {
+    const frame = path.join(dir, 'frame.jpg');
+    ffmpeg(['-ss', (x.duration * at).toFixed(2), '-i', x.file, '-frames:v', '1', frame]);
+    out.push(await crop(fs.readFileSync(frame)));
+  }
+  return out;
+}
+
+// Looks again at each chosen picture beside its exact label. If the check itself fails, nothing is confirmed.
+export async function confirmFootage(client, model, post, scenes, dir) {
+  const shown = scenes.flatMap(scene => [...scene.clips, ...scene.photos].map(item => ({ scene, item })));
+  if (!shown.length) return scenes;
+  let verdicts = [];
+  try {
+    const content = [];
+    for (const [i, { scene: s, item }] of shown.entries()) {
+      content.push({ type: 'text', text: `PICTURE ${i + 1}. Label: ${s.title ? `${s.place} (opening shot: any view of this destination)` : s.place}. Detail: ${s.detail || 'none'}. Its own tags: ${item.tags || 'none'}` });
+      for (const b of await asShown(item, dir)) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b.toString('base64') } });
+    }
+    content.push({ type: 'text', text: `These pictures were chosen for a travel Reel about ${post.topic}. Each is shown to the public with its label and detail, and nobody else checks them. Be the last, strict check: someone who lives there must not find a mistake. A clip is shown as three frames.
+
+For each picture, first say what you see, then compare.
+- place is "yes" only if you can tell that it is the labelled place itself, from landmarks, the shape of the land, writing, or tags that name it and agree with the picture. Another lake, temple, beach or town in the same region is "no", however similar. For example, a lake with Mount Fuji rising straight from its far shore is one of the Fuji Five Lakes, not Lake Ashi, where the mountain stands behind hills.
+- A close-up, texture, plain water, sky or anything else that could be anywhere is "no", and so is a picture that does not show what the label names (a boat trip needs that boat trip).
+- "unsure" if you cannot tell. It is then not used, which is fine.
+- detail is false if it names something to see (a gate in the lake, a view, a kind of ship) that the picture does not show. It is true if there is no detail, or it is only background, such as a date or an old name.` });
+    const res = await client.beta.messages.parse({
+      model, max_tokens: 8000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      output_config: { effort: 'medium', format: betaZodOutputFormat(Verdicts) },
+      messages: [{ role: 'user', content }],
+    });
+    verdicts = res.parsed_output?.verdicts || [];
+  } catch (err) { console.log(`Picture check failed, so no picture is confirmed: ${err.message}`); }
+  for (const v of verdicts) console.log(`  Picture check, ${shown[v.picture - 1]?.scene.place}: ${v.place}${v.detail ? '' : ', detail not shown'}. ${v.seen}`);
+  return applyVerdicts(scenes, shown, verdicts);
+}
+
+// Footage for posts that go out unseen: found, checked strictly, and searched for once more where it fell short.
+export async function findConfirmedFootage(client, model, post, used, dir) {
+  const first = await findFootage(client, model, post, used, dir);
+  const scenes = await confirmFootage(client, model, post, first, dir);
+  const missing = scenes.filter(s => !s.title && !s.done);
+  if (!missing.length) return scenes;
+  console.log(`Looking again for: ${missing.map(s => s.place).join(', ')}`);
+  const again = path.join(dir, 'again');
+  fs.mkdirSync(again, { recursive: true }); // apart, so the clips already chosen are not overwritten
+  const seen = new Set([...used, ...first.flatMap(s => [...s.clips, ...s.photos]).map(x => x.id)]);
+  const more = await confirmFootage(client, model, post, await findFootage(client, model, { ...post, scenes: missing.map(({ label, place, detail, query }) => ({ label, place, detail, query })) }, seen, again), again);
+  return scenes.map(s => (s.title ? (s.done ? s : more[0]) : s.done ? s : more[1 + missing.indexOf(s)]));
+}
+
 // ---- Text ----
 
 // One bright colour a day for the place names, so a feed of Reels doesn't look the same.

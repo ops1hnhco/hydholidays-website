@@ -114,6 +114,7 @@ Confirm each place, and each fact about it, on a page you read. Give between ${f
 export const WORLD_WRITE_GUIDE = `World destination posts: if the brief's KIND is "${WORLD_KIND}", it is about travel anywhere in the world, not one of our packages.
 - Build the post and the Reel's scenes the way the brief's FORMAT says. If it is numbered, the scene labels are "1", "2" and so on, in order. Otherwise follow the format for labels, or leave them empty.
 - Every scene's place must be a real, named place or thing in that country that can be filmed, and query must find that place, not a look-alike elsewhere.
+- Choose scenes that are easy to recognise and often filmed. detail must suit any picture of the place: what it is or does, not a particular view ("Founded in 757", not "Red gate in the lake").
 - Give no prices and do not say that we have a package for it. End by saying that we can plan a trip around the reader's dates, and invite them to ask.
 - Write for readers in any country: no "from Hyderabad" in the hook, and explain local words.
 - Hashtags: mix the destination, the theme and travel in general. Do not add unrelated popular hashtags.`;
