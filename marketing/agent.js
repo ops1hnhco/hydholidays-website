@@ -4,7 +4,9 @@
 // page; nothing is posted if a price in them is not on the page. The video is a day-by-day Reel made from real
 // clips of the places (reel.js), and the image's design changes every post (styles.js). Posts Reels to Facebook
 // and Instagram, a Short to YouTube, and the image to X.
-// With BRIEF set, or KIND="travel news", it researches the web for a post instead.
+// KIND="world destination" is about anywhere in the world: worldwide.js plans the country, theme and format.
+// With BRIEF set, or KIND="travel news", it researches the web for a post instead. Every Reel gets its own
+// licensed music (music.js), and repeats and faulty videos are caught before posting (quality.js).
 // Run by .github/workflows/social-post.yml. Credentials come from environment variables
 // (see marketing/README.md). A platform without credentials is skipped. With OFFER set (an offer
 // approved on WhatsApp, see whatsapp.js), it posts that offer instead of researching a topic.
@@ -25,6 +27,9 @@ import { z } from 'zod';
 import { NOT_OFFERED_NOTE, OFFER_GUIDE, offerBrief, readOffer } from './offer.js';
 import { hasKey, searchPhotos } from './media.js';
 import { PACKAGE_GUIDE, checkPost, nextPackages, packageBrief } from './packages.js';
+import { MOODS, chooseMusic } from './music.js';
+import { checkVideo, hooksOf, repeats } from './quality.js';
+import { FORMATS, WORLD_KIND, WORLD_WRITE_GUIDE, checkWorldPost, nextWorldPlan, worldGuide } from './worldwide.js';
 import { MAX_SCENES, findFootage, renderReel } from './reel.js';
 import { lookName, nextLook, stillImage } from './styles.js';
 
@@ -39,13 +44,14 @@ const WHATSAPP = '+91 70750 40406';
 const DRY_RUN = process.argv.includes('--dry-run') || env('POST_DRY_RUN') === '1';
 const X_LINK_LEN = 23; // X counts every link as 23 characters
 
-const KINDS = ['domestic package', 'international package', 'travel news'];
+const KINDS = ['domestic package', 'international package', 'travel news', WORLD_KIND];
 // The workflow names the kind for each of the day's two posts; run by hand, it is by the time of day (IST).
 const kindFor = now => KINDS[new Date(now.getTime() + 5.5 * 3600e3).getUTCHours() < 16 ? 1 : 0];
 
 const KIND_GUIDE = {
   'domestic package': `A holiday idea in India that we can arrange from Hyderabad: a destination that is in season in the coming weeks, a suggested length (for example 4 nights / 5 days), the route and 3-5 highlights. Check the season, weather and highlights. Do not give a price; we quote every trip on request.`,
   'international package': `A holiday idea abroad that suits Indian travellers now: a destination that is in season, a suggested length, the route and 3-5 highlights. Do not give a price; we quote every trip on request.`,
+  [WORLD_KIND]: `A place anywhere in the world that is worth travelling to, with 3-6 confirmed highlights that can be filmed. Check current official travel advice and choose another place if it warns against going. Do not give a price.`,
   'travel news': `Important, recent news that affects Indian travellers: travel advisories, destination openings or closures, new attractions, festivals and events, and entry fees at sights. From the last few weeks only, confirmed by official sources or established news outlets. Explain what it means for the traveller.`,
 };
 
@@ -56,7 +62,7 @@ function loadHistory() {
 }
 function saveHistory(list) {
   fs.mkdirSync(path.dirname(HISTORY_FILE), { recursive: true });
-  fs.writeFileSync(HISTORY_FILE, JSON.stringify(list.slice(-400), null, 1));
+  fs.writeFileSync(HISTORY_FILE, JSON.stringify(list.slice(-2000), null, 1));
 }
 
 // ---- Research and writing ----
@@ -118,6 +124,10 @@ Facebook, Instagram and YouTube get a Reel of real video clips. It opens with "p
 - query is a stock search for that scene, 1-2 words: its best-known place or sight by the most common name ("Munnar", "Alleppey", "Radhanagar beach").
 Also give footage_queries: 5-8 wider stock searches of 1-3 words for footage of the same trip, from the state or country to its typical sights ("Kerala", "Kerala backwaters", "houseboat India", "tea plantation India", "Kathakali"). And place_words: 6-15 single words, one of which must be in a stock item's tags for it to be about this trip: every town, sight, region, state and country on the route, with other spellings and old names ("kerala", "munnar", "alleppey", "alappuzha", "kochi", "cochin", "thekkady", "periyar", "india").
 
+mood is the kind of music that suits the post.
+
+${WORLD_WRITE_GUIDE}
+
 Our own packages: ${PACKAGE_GUIDE}
 
 Our own offers: ${OFFER_GUIDE} Put the price, if any, in the card's subline. sources is empty.${NOT_OFFERED_NOTE}`;
@@ -126,6 +136,7 @@ const Post = z.object({
   ready: z.boolean().describe('true only if the brief is READY and every fact in the post is confirmed in it'),
   kind: z.enum(KINDS),
   topic: z.string().describe('What this post is about, in a few words'),
+  mood: z.enum(MOODS),
   card: z.object({
     kicker: z.string(),
     headline: z.string(),
@@ -150,7 +161,7 @@ function checkStop(res, step) {
   if (res.stop_reason === 'max_tokens') throw new Error(`Claude ran out of tokens in the ${step} step`);
 }
 
-async function research(client, now, history) {
+async function research(client, now, history, plan = null) {
   const recent = history.filter(h => h.topic).slice(-30).map(h => `- ${h.date}: ${h.kind}, ${h.topic}`).join('\n') || '- nothing yet, this is the first post';
   const brief = env('BRIEF');
   const kind = env('KIND', kindFor(now));
@@ -159,7 +170,7 @@ async function research(client, now, history) {
     content: `Today is ${now.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full' })}.
 
 Today's kind of post: ${kind}
-${KIND_GUIDE[kind]}
+${plan ? worldGuide(plan) : KIND_GUIDE[kind]}
 
 Recent posts, oldest first:
 ${recent}
@@ -274,13 +285,12 @@ async function findPhoto(client, post, used) {
 
 // ---- Music ----
 
-// Royalty-free tracks in marketing/music/*.mp3 take turns, one per day (or marketing/music.mp3).
-function pickMusic(now) {
-  const dir = path.join(HERE, 'music');
-  const tracks = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /\.mp3$/i.test(f)).sort().map(f => path.join(dir, f)) : [];
-  if (tracks.length) return tracks[Math.floor(now.getTime() / 86400e3) % tracks.length];
+// A new track for every Reel (music.js), or marketing/music.mp3 if there is nothing else.
+async function pickMusic(mood, history) {
+  const track = await chooseMusic({ mood, history, dir: OUT_DIR });
+  if (track) return track;
   const one = path.join(HERE, 'music.mp3');
-  return fs.existsSync(one) ? one : null;
+  return fs.existsSync(one) ? { id: 'local-music.mp3', file: one, title: 'music.mp3', creator: '', credit: '' } : null;
 }
 
 // ---- Publishing ----
@@ -362,7 +372,7 @@ async function postInstagramPhoto(caption, image) {
 
 // Reels reach far more people than photos, so post a Reel; if that fails, post the photo instead.
 async function reelOrPhoto(reel, photo) {
-  try { return await reel(); }
+  try { if (faults.length) throw new Error(`video check: ${faults.join('; ')}`); return await reel(); }
   catch (err) { return `${await photo()} (Reel failed: ${err.message})`; }
 }
 
@@ -425,26 +435,50 @@ const confirmed = b => (b.match(/STATUS\W*(NOT READY|READY)/i)?.[1] || '').toUpp
 const offer = readOffer(env('OFFER'));
 const kind = env('KIND', kindFor(now));
 if (!KINDS.includes(kind)) throw new Error(`Unknown KIND "${kind}". Options: ${KINDS.join(', ')}`);
-let brief, post, pkg = null, problems = [];
+let brief, post, pkg = null, plan = null, problems = [];
 if (offer) {
   brief = offerBrief(offer);
   post = await write(client, brief);
-} else if (env('PACKAGE') || (kind !== 'travel news' && !env('BRIEF'))) {
+} else if (env('PACKAGE') || (kind !== 'travel news' && kind !== WORLD_KIND && !env('BRIEF'))) {
   // The next package in turn. If its page is out of date (dates passed) or the post fails its checks twice,
   // it is skipped for a month and the next package is tried.
   for (const x of nextPackages(history, kind, now, env('PACKAGE'))) {
     pkg = x;
     brief = packageBrief(x, x.region === 'in' ? KINDS[0] : KINDS[1], now);
     problems = [];
+    let sound = null; // a post whose only fault is wording like an earlier one's
     for (let attempt = 1; attempt <= 2; attempt++) {
       post = await write(client, brief, problems);
       problems = post.ready ? checkPost(post, x) : [];
+      // Wording like an earlier post's is worth one rewrite, but never holds a package post.
+      if (post.ready && !problems.length && attempt === 1 && (problems = repeats(post, history)).length) sound = post;
       if (!post.ready || !problems.length) break;
       console.log(`${x.name}: attempt ${attempt} has problems:\n- ${problems.join('\n- ')}`);
     }
+    if (sound && (!post.ready || problems.length)) { post = sound; problems = []; }
     if (post.ready && !problems.length) break;
     console.log(`${x.name}: skipped, ${post.ready ? 'the post failed its checks' : 'the page has no current dates or prices'}`);
     history.push({ date: now.toISOString().slice(0, 10), package: x.page, skipped: true });
+  }
+} else if (kind === WORLD_KIND && !env('BRIEF')) {
+  // If a country has no confirmed, safe story now, it rests for a while and the next one in turn is tried.
+  for (let turn = 1; turn <= 2; turn++) {
+    plan = nextWorldPlan(history, now);
+    console.log(`Plan: ${plan.country} · ${plan.theme} · ${FORMATS[plan.format].name} · ${plan.mood} music`);
+    brief = `${await research(client, now, history, plan)}\n\nFORMAT: ${FORMATS[plan.format].name}. ${FORMATS[plan.format].guide}\nCOUNTRY: ${plan.country}`;
+    problems = [];
+    for (let attempt = 1; confirmed(brief) && attempt <= 3; attempt++) {
+      post = await write(client, brief, problems);
+      problems = post.ready ? [...checkWorldPost(post, plan), ...repeats(post, history)] : [];
+      if (!post.ready || !problems.length) break;
+      console.log(`${plan.country}: attempt ${attempt} has problems:\n- ${problems.join('\n- ')}`);
+    }
+    if (confirmed(brief) && post?.ready && !problems.length) break;
+    console.log(`${plan.country}: skipped, ${confirmed(brief) ? 'the post failed its checks' : 'the research was not confirmed'}`);
+    history.push({ date: now.toISOString().slice(0, 10), world: plan, skipped: true });
+    // Remembered even if nothing is posted today, or tomorrow's run would get stuck on the same countries.
+    if (!DRY_RUN) saveHistory(history);
+    post = null;
   }
 } else {
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -455,7 +489,8 @@ if (offer) {
   }
 }
 if (!post) throw new Error(`No ${kind} to post about`);
-const held = !(confirmed(brief) && post.ready) || problems.length > 0;
+const unconfirmed = !(confirmed(brief) && post.ready) || problems.length > 0;
+let held = unconfirmed;
 console.log(`Today: ${post.kind} · ${post.topic}${pkg ? ` · ${pkg.page}, ${pkg.price}` : ''}${DRY_RUN ? ' · DRY RUN' : ''}${held ? ' · HELD, facts not confirmed' : ''}\n\n--- Brief ---\n${brief}`);
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -465,6 +500,9 @@ console.log(`Photo: ${photo ? `${photo.url} (search "${photo.query}")` : 'none t
 const scenes = await findFootage(client, MODEL, post, used, OUT_DIR);
 const clips = scenes.flatMap(s => s.clips), stills = scenes.flatMap(s => s.photos);
 console.log(`Reel:\n${scenes.map(s => `- ${s.title ? 'Title' : s.label || 'Scene'}: ${s.place} · ${[...s.clips.map(c => `clip ${c.url}`), ...s.photos.map(p => `photo ${p.url}`)].join(', ') || 'nothing that shows it'}`).join('\n')}`);
+// A worldwide Reel is nothing without real pictures of the place.
+const pictured = scenes.slice(1).filter(s => s.clips.length || s.photos.length).length;
+if (plan && pictured < Math.min(3, scenes.length - 1)) { held = true; console.log(`Held: only ${pictured} of ${scenes.length - 1} scenes have a picture that shows the place`); }
 const look = nextLook(history, now, env('STYLE', ''));
 console.log(`Design: ${lookName(look)}`);
 const image = await stillImage(post.card, photo, look);
@@ -472,14 +510,20 @@ fs.writeFileSync(path.join(OUT_DIR, 'post.jpg'), image);
 const trip = pkg?.nights.match(/(\d+)N\/(\d+)D/);
 const title = {
   big: post.place || post.topic, small: trip ? `${trip[1]} Nights / ${trip[2]} Days` : post.card.kicker,
-  price: pkg || offer ? post.card.subline : '', cta: post.kind === 'travel news' ? 'Read the caption' : 'Full plan in the caption',
+  list: plan ? FORMATS[plan.format].heading || FORMATS[plan.format].name : 'Your plan',
+  price: pkg || offer ? post.card.subline : '', cta: post.kind === 'travel news' || plan ? 'Read the caption' : 'Full plan in the caption',
 };
-const video = await renderReel({ title, scenes, look, music: pickMusic(now), dir: OUT_DIR, out: path.join(OUT_DIR, 'video.mp4') });
+const mood = plan?.mood || post.mood, music = await pickMusic(mood, history);
+console.log(`Music: ${music ? `${music.title}${music.creator ? ` by ${music.creator}` : ''} (${mood})` : 'none'}`);
+const video = await renderReel({ title, scenes, look, music: music?.file, dir: OUT_DIR, out: path.join(OUT_DIR, 'video.mp4') });
+// A faulty video is never posted: Facebook and Instagram get the image instead, and YouTube is left out.
+const faults = checkVideo(video);
+console.log(`Video check: ${faults.length ? `NOT posted as a Reel:\n- ${faults.join('\n- ')}` : 'fine'}`);
 
 const link = `${SITE}/${pkg ? pkg.page : ''}`;
 const stock = clips.filter(c => !c.own), names = [...new Set(stock.map(c => c.credit).filter(Boolean))];
 const photoCredits = [...new Set([photo, ...stills].filter(Boolean).map(p => p.credit))];
-const credit = [names.length && `🎥 Video: ${names.join(', ')} on ${stock[0].site}`, photoCredits.length && `📷 ${photoCredits.join('; ')}`]
+const credit = [names.length && `🎥 Video: ${names.join(', ')} on ${stock[0].site}`, photoCredits.length && `📷 ${photoCredits.join('; ')}`, music?.credit && `🎵 Music: ${music.credit}`]
   .filter(Boolean).map((c, i) => `${i ? '\n' : '\n\n'}${c}`).join('');
 const out = {
   facebook: `${post.facebook.trim()}\n\n${link}${credit}`,
@@ -490,19 +534,19 @@ const out = {
     description: `${post.youtube.description.trim()}\n\nPlan your trip with Hyderabad Holidays Co.\nWhatsApp ${WHATSAPP} · ${link}${credit}`,
   },
 };
-fs.writeFileSync(path.join(OUT_DIR, 'post.json'), JSON.stringify({ ...post, design: lookName(look), photo: photo && { url: photo.url, credit: photo.credit }, clips: clips.map(c => ({ url: c.url, credit: c.credit })), brief, final: out }, null, 2));
+fs.writeFileSync(path.join(OUT_DIR, 'post.json'), JSON.stringify({ ...post, design: lookName(look), photo: photo && { url: photo.url, credit: photo.credit }, clips: clips.map(c => ({ url: c.url, credit: c.credit })), music: music && { title: music.title, creator: music.creator, source: music.source, licence: music.licence }, plan, faults, brief, final: out }, null, 2));
 
 const platforms = [
   { name: 'Facebook', keys: ['FB_PAGE_ID', 'FB_PAGE_ACCESS_TOKEN'], text: out.facebook, run: () => reelOrPhoto(() => postFacebookReel(out.facebook, video), () => postFacebookPhoto(out.facebook, image)) },
   { name: 'Instagram', keys: ['IG_USER_ID', 'FB_PAGE_ID', 'FB_PAGE_ACCESS_TOKEN'], text: out.instagram, run: () => reelOrPhoto(() => postInstagramReel(out.instagram, video), () => postInstagramPhoto(out.instagram, image)) },
   { name: 'X', keys: ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'], text: out.x, run: () => postX(out.x, image) },
-  { name: 'YouTube', keys: ['YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN'], text: `${out.youtube.title}\n\n${out.youtube.description}`, run: () => postYouTube(out.youtube, video) },
+  { name: 'YouTube', keys: ['YT_CLIENT_ID', 'YT_CLIENT_SECRET', 'YT_REFRESH_TOKEN'], text: `${out.youtube.title}\n\n${out.youtube.description}`, run: () => { if (faults.length) throw new Error(`video check: ${faults.join('; ')}`); return postYouTube(out.youtube, video); } },
 ];
 
 // PLATFORMS="facebook,instagram" posts to those only (for re-running after one platform failed).
 const only = env('PLATFORMS', '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
 
-const report = [];
+const report = [], ids = {};
 let failed = 0, posted = 0;
 for (const p of platforms) {
   let status;
@@ -511,7 +555,7 @@ for (const p of platforms) {
   else if (DRY_RUN) status = 'dry run, not posted';
   else if (p.keys.some(k => !env(k))) status = `skipped, missing ${p.keys.filter(k => !env(k)).join(', ')}`;
   else {
-    try { status = `posted (id ${await p.run()})`; posted++; }
+    try { ids[p.name.toLowerCase()] = await p.run(); status = `posted (id ${ids[p.name.toLowerCase()]})`; posted++; }
     catch (err) { failed++; status = `FAILED: ${err.message}`; }
   }
   console.log(`\n=== ${p.name}: ${status}\n${p.text}`);
@@ -519,13 +563,18 @@ for (const p of platforms) {
 }
 
 if (posted) {
-  history.push({ date: now.toISOString().slice(0, 10), kind: post.kind, topic: post.topic, sources: post.sources, photo: photo?.id, media: [...clips, ...stills].map(m => m.id), look, package: pkg?.page });
+  history.push({ date: now.toISOString().slice(0, 10), kind: post.kind, topic: post.topic, sources: post.sources, photo: photo?.id, media: [...clips, ...stills].map(m => m.id), look, package: pkg?.page, mood, music: music && { id: music.id, creator: music.creator }, hooks: hooksOf(post), ids, ...(plan && { world: plan }) });
+  saveHistory(history);
+}
+if (held && plan && !DRY_RUN) { // give the next country a turn tomorrow
+  history.push({ date: now.toISOString().slice(0, 10), world: plan, skipped: true });
   saveHistory(history);
 }
 if (env('GITHUB_STEP_SUMMARY')) {
   fs.appendFileSync(env('GITHUB_STEP_SUMMARY'), [
     `## ${post.kind}: ${post.topic}${held ? ' (HELD: facts not confirmed, nothing posted)' : ''}`,
     `Video clips: ${clips.map(c => c.url).join(', ') || 'none, made from photos'}. Photo: ${photo ? `${photo.url} (${photo.credit})` : 'none, plain brand card'}. Design: ${lookName(look)}. Image and video: download the run's "post" artifact.`,
+    `Music: ${music ? `${music.title} ${music.creator && `by ${music.creator}`} (${music.licence || 'our own file'}, ${music.source || ''})` : 'none'}. Video check: ${faults.join('; ') || 'fine'}.`,
     `Sources:\n${post.sources.map(s => `- ${s}`).join('\n') || '- none listed'}`,
     ...report,
     `<details><summary>Research brief</summary>\n\n${brief}\n\n</details>\n`,

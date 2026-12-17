@@ -52,7 +52,7 @@ async function choose(client, model, post, scenes, pool, what, dir) {
 
 ${list}
 
-Give each scene the one or two items that suit it best, best first; two only if they are clearly different views. Use an item once only, and try to cover as many scenes as you can, but leave a scene out if none is right. An item must show the place in the scene's label, or an unmistakable example of what the label or its detail says in that same region: for "Day 2: Munnar Tea Gardens", tea hills in Kerala; for "Day 4: Alleppey Houseboat", a Kerala houseboat or backwaters. A similar-looking place elsewhere is not acceptable, and neither is an item whose tags name a different place. The opening scene can be any striking view of the trip. The picture is cropped to a tall 9:16 frame around its centre, so the subject should be near the middle. Items marked "our own clip" were filmed by us at the place named in their tags: use them wherever they fit, before stock footage. Prefer bright, lively pictures with movement: water, boats, people walking, drone views. Reject animation, AI-generated or heavily filtered pictures, watermarks, text, logos, flags, close-up recognisable faces, children as the main subject, and dark or shaky footage. Leaving a scene out is far better than a misleading picture.` });
+Give each scene the one or two items that suit it best, best first; two only if they are clearly different views. Use an item once only, and try to cover as many scenes as you can, but leave a scene out if none is right. An item must show the place in the scene's label, or an unmistakable example of what the label or its detail says in that same region: for "Day 2: Munnar Tea Gardens", tea hills in Kerala; for "Day 4: Alleppey Houseboat", a Kerala houseboat or backwaters. A similar-looking place elsewhere is not acceptable, and neither is an item whose tags name a different place. The opening scene can be any striking view of the trip. The picture is cropped to a tall 9:16 frame around its centre, so the subject should be near the middle. Items marked "our own clip" were filmed by us at the place named in their tags: use them wherever they fit, before stock footage. Prefer bright, lively pictures with movement: water, boats, people walking, drone views. Reject military aircraft, ships and vehicles, accidents, protests, animation, AI-generated or heavily filtered pictures, watermarks, text, logos, flags, close-up recognisable faces, children as the main subject, and dark or shaky footage. Leaving a scene out is far better than a misleading picture.` });
   const res = await client.beta.messages.parse({
     model, max_tokens: 6000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
     output_config: { effort: 'medium', format: betaZodOutputFormat(Picks) },
@@ -160,8 +160,8 @@ async function sceneText(s, accent, n, total) {
 }
 
 // The days as a list, for when some have no picture of their own.
-async function planText(scenes, accent) {
-  const rows = [], head = await fit('Your plan', { font: SERIF, weight: 700 }, 800, 1, 110, 60);
+async function planText(scenes, accent, heading = 'Your plan') {
+  const rows = [], head = await fit(heading, { font: SERIF, weight: 700 }, 800, 1, 110, 60);
   for (const s of scenes.slice(0, MAX_SCENES)) rows.push([await fit(s.label || '•', { font: SANS, weight: 700 }, 210, 1, 42, 24), await fit(s.place, { font: SANS, weight: 700, lh: 1.15 }, 580, 2, 46, 28)]);
   let y = 330 + head.h + 40;
   const layers = [{ s: draw(head, C, 330, '#fff', mid), at: 0, move: 'zoom' }];
@@ -234,7 +234,7 @@ export function musicBeat(file, length = 30) {
 const CUTS = [['whip', 'slideleft', 0], ['zoom'], ['whip', 'slideup', 90], ['flash'], ['whip', 'slideright', 0], ['zoom'], ['whip', 'slidedown', 90], ['flash']];
 const GRADE = 'eq=contrast=1.06:saturation=1.16,unsharp=5:5:0.4';
 
-// scenes: from findFootage. title: { big, small, price, cta }.
+// scenes: from findFootage. title: { big, small, price, cta, list }; list heads the list of scenes.
 export async function renderReel({ title, scenes, look: turn, music, dir, out }) {
   await loadLogo();
   const p = paletteFor(turn), accent = ACCENTS[turn % ACCENTS.length];
@@ -253,7 +253,7 @@ export async function renderReel({ title, scenes, look: turn, music, dir, out })
   const parts = [
     { pics: first.length ? first : [plain], seconds: beats(3), text: await titleText(title, accent, p) },
     ...await Promise.all(days.map(async (s, i) => ({ pics: pics(s).length ? pics(s) : [plain], seconds: beats(3), text: await sceneText(s, accent, i, days.length) }))),
-    ...(listed ? [{ pics: first.length ? [...first].reverse() : [plain], seconds: beats(all.length > 5 ? 5 : 4), late: true, text: await planText(all, accent) }] : []),
+    ...(listed ? [{ pics: first.length ? [...first].reverse() : [plain], seconds: beats(all.length > 5 ? 5 : 4), late: true, text: await planText(all, accent, title.list) }] : []),
     { pics: [last || plain], seconds: beats(3.8), late: true, text: await endText(title, accent, p) },
   ];
   const total = parts.reduce((t, s) => t + s.seconds, 0);
@@ -321,7 +321,7 @@ export async function renderReel({ title, scenes, look: turn, music, dir, out })
   if (flashes.length) fx.push(`eq=brightness='0.45*(${flashes.map(c => `pow(${near(c, c.kind === 'flash' ? 0.12 : 0.07)},2)`).join('+')})':eval=frame`);
   if (fx.length) { f.push(`[${last2}]${fx.join(',')}[fx]`); last2 = 'fx'; }
   inputs.push(...(music ? ['-stream_loop', '-1', '-ss', start.toFixed(2), '-i', music] : ['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo']));
-  f.push(`[${last2}]fade=t=out:st=${(total - 0.4).toFixed(3)}:d=0.4,format=yuv420p[v]`, `[${k}:a]afade=t=in:st=0:d=0.1,afade=t=out:st=${(total - 2).toFixed(3)}:d=2[a]`);
+  f.push(`[${last2}]fade=t=out:st=${(total - 0.4).toFixed(3)}:d=0.4,format=yuv420p[v]`, `[${k}:a]atrim=duration=${total.toFixed(3)},loudnorm=I=-15:TP=-1.5:LRA=11,aresample=44100,afade=t=in:st=0:d=0.1,afade=t=out:st=${(total - 2).toFixed(3)}:d=2[a]`);
   ffmpeg([...inputs, '-filter_complex', f.join(';'), '-map', '[v]', '-map', '[a]', '-t', total.toFixed(3), '-r', '30',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-maxrate', '12M', '-bufsize', '24M', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', out]);
   return out;

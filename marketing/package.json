@@ -9,6 +9,8 @@
   "scripts": {
     "post": "node agent.js",
     "dry-run": "node agent.js --dry-run",
+    "calendar": "node calendar.js",
+    "test": "node --test test/*.test.js",
     "whatsapp": "node --env-file=.env whatsapp.js"
   },
   "dependencies": {

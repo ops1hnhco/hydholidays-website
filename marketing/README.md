@@ -1,7 +1,8 @@
 # Social media agent
 
-Twice a day, `.github/workflows/social-post.yml` runs `agent.js`: an **international** package at about
-12:43 IST and a **domestic** one at about 19:17 IST (GitHub sometimes starts them late). Each time it:
+Three times a day, `.github/workflows/social-post.yml` runs `agent.js`: an **international** package at about
+12:43 IST, a **domestic** one at about 19:17 IST and a **worldwide** post at about 21:53 IST (GitHub sometimes
+starts them late). The worldwide post is described under "Worldwide posts" below. For a package, it:
 
 1. **Takes the next package** from the website's list (`app.js`). Every package gets a turn before any gets a
    second one, and packages of the same destination are kept apart (`packages.js`). Christmas trips are posted
@@ -24,6 +25,21 @@ Twice a day, `.github/workflows/social-post.yml` runs `agent.js`: an **internati
 Posts go live without review. Each run's captions, sources, research notes and results are on
 **GitHub → Actions → Daily social post → (run) → Summary**, and the image and video are in the run's
 **post** artifact.
+
+## Worldwide posts, music and checks
+
+- **Worldwide posts** (`worldwide.js`): each is a country, a theme and a format (Top 5, hidden gems, tips and so on).
+  Every country gets a turn before any gets a second one, and neighbouring posts differ in continent, theme,
+  format and music. Claude finds the destination, checks official travel advice and confirms the facts online.
+  If it can't, the country rests for 45 days and the next one is tried. These posts never give prices.
+- **Calendar**: `node calendar.js 30` shows the next 30 days. It needs no keys and posts nothing.
+- **Music** (`music.js`): every Reel gets an instrumental track to suit its mood from Openverse. Only CC0 and
+  CC BY tracks are used, with the credit in the captions. A track rests for 300 posts. The files in
+  `marketing/music` are the fallback.
+- **Checks** (`quality.js`): opening lines too close to an earlier post's are rewritten. A video that is silent,
+  black, frozen, the wrong size or unplayable is not posted; Facebook and Instagram get the image instead.
+- To stop the worldwide posts, delete the `23 16 * * *` line in the workflow.
+- Tests: `npm test`. What is still to come: [VIDEO-PLATFORM.md](VIDEO-PLATFORM.md).
 
 ## Our own video clips
 

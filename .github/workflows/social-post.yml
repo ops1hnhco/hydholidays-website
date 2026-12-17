@@ -1,5 +1,5 @@
-# Posts two of our packages a day, one international and one domestic, with their website prices, to Facebook,
-# Instagram, X and YouTube Shorts.
+# Posts two of our packages a day, one international and one domestic, with their website prices, and one post
+# about somewhere in the world, to Facebook, Instagram, X and YouTube Shorts.
 # Setup and secrets: marketing/README.md
 name: Daily social post
 
@@ -7,6 +7,7 @@ on:
   schedule:
     - cron: '13 7 * * *'  # 12:43 IST: international package
     - cron: '47 13 * * *' # 19:17 IST: domestic package (GitHub may start them late, so off the busy full hour)
+    - cron: '23 16 * * *' # 21:53 IST: worldwide post (afternoon in Europe, morning in the Americas)
   workflow_dispatch:
     inputs:
       dry_run:
@@ -16,7 +17,7 @@ on:
       kind:
         description: 'Kind of post (blank = today''s turn)'
         type: choice
-        options: ['', 'domestic package', 'international package', 'travel news']
+        options: ['', 'domestic package', 'international package', 'travel news', 'world destination']
         default: ''
       style:
         description: 'Design (blank = the next one in turn)'
@@ -46,7 +47,7 @@ permissions:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 25 # downloading and cutting video clips takes a few minutes
+    timeout-minutes: 35 # downloading and cutting video clips takes a few minutes
     defaults:
       run:
         working-directory: marketing
@@ -67,7 +68,7 @@ jobs:
       - name: Plan, write and publish today's post
         run: node agent.js ${{ inputs.dry_run && '--dry-run' || '' }}
         env:
-          KIND: ${{ inputs.kind || (github.event.schedule == '13 7 * * *' && 'international package') || (github.event.schedule == '47 13 * * *' && 'domestic package') || '' }}
+          KIND: ${{ inputs.kind || (github.event.schedule == '13 7 * * *' && 'international package') || (github.event.schedule == '47 13 * * *' && 'domestic package') || (github.event.schedule == '23 16 * * *' && 'world destination') || '' }}
           PACKAGE: ${{ inputs.package }}
           STYLE: ${{ inputs.style }}
           BRIEF: ${{ inputs.brief }}

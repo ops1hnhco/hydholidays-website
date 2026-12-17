@@ -75,12 +75,15 @@ export async function searchVideos(query, { exact = false } = {}) {
 // Photos from Wikimedia Commons that may be used commercially with credit (public domain, CC0 and CC BY; not
 // share-alike). No key needed.
 let lastCommons = 0;
-export async function searchCommons(query) {
+export async function searchCommons(query, tries = 3) {
   const wait = lastCommons + 1500 - Date.now();
   if (wait > 0) await new Promise(r => setTimeout(r, wait)); // it allows few requests a minute
   lastCommons = Date.now();
-  const { query: q } = await json(`https://commons.wikimedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrsearch: `${query} filetype:bitmap`, gsrlimit: '40', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '1920', iiextmetadatafilter: 'LicenseShortName|Artist|ImageDescription' })}`,
+  const { query: q, error } = await json(`https://commons.wikimedia.org/w/api.php?${new URLSearchParams({ action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrsearch: `${query} filetype:bitmap`, gsrlimit: '40', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '1920', iiextmetadatafilter: 'LicenseShortName|Artist|ImageDescription' })}`,
     { headers: { 'User-Agent': 'HydHolidaysPostAgent/1.0 (https://www.hydholidays.com)' } });
+  // When busy it answers with an error, or with nothing, so ask again before believing that there is no photo.
+  if (!q?.pages && tries > 1) { await new Promise(r => setTimeout(r, 2000)); return searchCommons(query, tries - 1); }
+  if (error) throw new Error(`Wikimedia Commons: ${error.info || error.code}`);
   const text = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
   return Object.values(q?.pages || {}).sort((a, b) => a.index - b.index).map(p => ({ title: p.title, ...p.imageinfo?.[0] }))
     .filter(p => p.thumburl && /jpe?g|png/.test(p.mime) && Math.min(p.width, p.height) >= 1000 && p.width / p.height < 2 && /^(CC0|Public domain|CC BY \d)/i.test(p.extmetadata?.LicenseShortName?.value || ''))

@@ -33,6 +33,23 @@ jobs:
       - run: npm ci
       - run: node --test tests/enquiry-api.check.js
 
+  # The social media agent's planning, music and checks. Posts nothing and needs no keys.
+  marketing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: marketing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: marketing/package-lock.json
+      - run: npm ci
+      - run: npm test
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 20
